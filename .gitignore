@@ -1,0 +1,7 @@
+preview/.venv/
+preview/.venv-mac/
+preview.venv/
+__pycache__/
+*.pyc
+desktop.ini
+.DS_Store

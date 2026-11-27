@@ -1,0 +1,1561 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FXP Forge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a sinistra file e utilità, a destra l'editor. Le patch Surge XT si modificano
+   su un pannello da sintetizzatore: moduli con manopole, grafici e tastiera. */
+:root {
+  --bg: #0f1317;
+  --panel: #1a2027;
+  --strip: #2b343f;
+  --sunk: #0a0d10;
+  --line: #333d49;
+  --fg: #e4e9ee;
+  --muted: #94a0ad;
+  --accent: #f0883e;
+  --accent-ink: #1a1009;
+  --accent-soft: #3a2616;
+  --cyan: #4cc2ff;
+  --ok: #6cc785;
+  --warn: #e3b341;
+  --warn-soft: #352b12;
+  --danger: #f2716a;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+  --r: 6px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg); font: 14px/1.5 var(--font-body);
+  padding-block: 20px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 1520px; margin: 0 auto; display: grid; gap: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+h1 { font: 700 26px/1.1 var(--font-display); margin: 0; letter-spacing: 0.02em; text-transform: uppercase; }
+h1 span { color: var(--accent); }
+header p { margin: 0; color: var(--muted); }
+h2 { font: 600 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; margin: 0; color: var(--muted); }
+h3 { margin: 0; font: 600 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; }
+.grid { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 960px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+.col { display: grid; gap: 12px; min-width: 0; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row.spread { justify-content: space-between; }
+label.f { display: grid; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }
+input[type=text], input[type=number], select, textarea {
+  font: inherit; color: var(--fg); background: var(--sunk); border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; min-width: 0; min-height: 34px;
+}
+select {
+  appearance: none; padding-right: 28px; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%2394a0ad' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 9px center; background-size: 11px;
+}
+textarea { font-family: var(--font-mono); font-size: 12px; resize: vertical; min-height: 120px; width: 100%; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, .drop:focus-visible, .knob:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.fields .wide { grid-column: 1 / -1; }
+button {
+  font: 500 13px/1 var(--font-body); color: var(--fg); background: var(--strip); border: 1px solid var(--line);
+  border-radius: 4px; padding: 8px 12px; cursor: pointer; min-height: 34px;
+}
+button:hover:not(:disabled) { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+@media (pointer: coarse) { button, select, input[type=text], input[type=number] { min-height: 44px; } }
+.drop {
+  border: 1.5px dashed var(--line); border-radius: var(--r); padding: 18px 12px; text-align: center; color: var(--muted);
+  cursor: pointer; background: var(--sunk); display: grid; gap: 4px;
+}
+.drop strong { color: var(--fg); font-weight: 600; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+dl.info { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
+dl.info dt { color: var(--muted); }
+dl.info dd { margin: 0; font-family: var(--font-mono); font-size: 12px; overflow-wrap: anywhere; }
+.pill { display: inline-block; font: 500 11px/1 var(--font-body); padding: 4px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); letter-spacing: 0.02em; }
+.pill.ok { background: transparent; border: 1px solid var(--ok); color: var(--ok); }
+.note { font-size: 12.5px; color: var(--muted); margin: 0; max-width: 65ch; }
+.warnbox { background: var(--warn-soft); color: var(--fg); border-left: 3px solid var(--warn); padding: 8px 10px; font-size: 12.5px; border-radius: 0 4px 4px 0; }
+.warnbox ul { margin: 0; padding-left: 18px; }
+.example { background: var(--accent-soft); border-radius: 4px; padding: 8px 10px; font-size: 12.5px; }
+.proglist { display: grid; gap: 2px; max-height: 320px; overflow: auto; margin: 0; padding: 0; list-style: none; }
+.proglist button { width: 100%; text-align: left; display: flex; gap: 10px; border-color: transparent; background: transparent; padding: 7px 8px; }
+.proglist button[aria-current="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.proglist .n { font-family: var(--font-mono); color: var(--muted); font-size: 12px; min-width: 2.5em; font-variant-numeric: tabular-nums; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.toolbar .name { flex: 1 1 220px; }
+.toolbar .name input { width: 100%; font: 600 16px/1.3 var(--font-display); }
+.gen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 8px; }
+.gen .box, .box { border: 1px solid var(--line); border-radius: 4px; padding: 12px; display: grid; gap: 10px; align-content: start; background: var(--panel); min-width: 0; }
+.slider { display: flex; align-items: center; gap: 8px; }
+.slider input[type=range] { flex: 1; min-width: 0; }
+.slider output { font-family: var(--font-mono); font-size: 12px; min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range] { accent-color: var(--accent); }
+.params { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; background: var(--panel); }
+.params .head, .prow {
+  display: grid; grid-template-columns: 3.4em minmax(90px, 1.1fr) minmax(90px, 2fr) 6.8em 2.6em; gap: 10px; align-items: center; padding: 5px 10px;
+}
+.params .head { background: var(--strip); font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.plist { max-height: 560px; overflow: auto; }
+.prow { border-top: 1px solid var(--line); }
+.prow:hover { background: var(--sunk); }
+.prow .i { font-family: var(--font-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.prow .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.prow input[type=range] { width: 100%; min-width: 0; }
+.prow input[type=number] { width: 100%; font-family: var(--font-mono); font-size: 12px; padding: 4px 6px; font-variant-numeric: tabular-nums; }
+.prow.changed .lbl { color: var(--accent); }
+.prow.locked input { opacity: 0.5; }
+.lock { padding: 4px; width: 100%; display: grid; place-items: center; border-color: transparent; background: transparent; }
+.lock svg { width: 14px; height: 14px; fill: none; stroke: var(--muted); stroke-width: 2; }
+.prow.locked .lock svg { stroke: var(--accent); }
+@media (max-width: 640px) {
+  .params .head { display: none; }
+  .prow { grid-template-columns: 2.6em minmax(0, 1fr) 5em 44px; padding-right: 4px; }
+  .prow input[type=range], .prow select { grid-column: 2 / -1; grid-row: 2; }
+  .fields { grid-template-columns: 1fr; }
+}
+.hex { font-family: var(--font-mono); font-size: 12px; background: var(--sunk); border-radius: 4px; padding: 10px; overflow-x: auto; white-space: pre; margin: 0; max-height: 260px; }
+details summary { cursor: pointer; font-size: 13px; color: var(--muted); min-height: 44px; display: flex; align-items: center; }
+details[open] summary { margin-bottom: 8px; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 10;
+  background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 4px; font-size: 13px; max-width: calc(100vw - 32px);
+}
+.toast.err { background: var(--danger); color: #1a0907; }
+.mono { font-family: var(--font-mono); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.dot.ok { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+.dot.busy { background: var(--warn); }
+.dot.err { background: var(--danger); }
+.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 10px; }
+label.chk { display: flex; gap: 6px; align-items: center; font-size: 13px; cursor: pointer; min-height: 28px; }
+label.chk input { accent-color: var(--accent); }
+.prow .grp { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prow select { font: 12px var(--font-mono); width: 100%; padding-block: 4px; }
+
+/* ---------- pannello synth ---------- */
+.synth { background: #12161b; border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: grid; gap: 8px; min-width: 0; container-type: inline-size; }
+.sbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; align-items: end; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 10px; }
+.sbar .act { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sbar input { width: 100%; }
+.sbar #sgName, .sbar #pName { font: 600 15px/1.3 var(--font-display); color: var(--cyan); }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tabs button { text-transform: uppercase; letter-spacing: 0.08em; font: 600 12px/1 var(--font-display); padding: 8px 14px; background: var(--panel); min-width: 44px; }
+.tabs.sm button { padding: 6px 8px; font-size: 11px; min-height: 30px; }
+@media (pointer: coarse) { .tabs.sm button { min-height: 44px; } }
+.listen { border: 1px solid var(--line); background: var(--panel); border-radius: 4px; padding: 10px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 760px) { .listen { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: center; } }
+.disp { background: var(--sunk); border: 1px solid #000; border-radius: 3px; box-shadow: inset 0 0 0 1px #1c232b; display: block; width: 100%; height: 84px; }
+.disp svg { display: block; width: 100%; height: 100%; }
+.disp .ln { fill: none; stroke: var(--accent); stroke-width: 1.6; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.disp .ln.c { stroke: var(--cyan); }
+.disp .fl { fill: var(--accent); opacity: 0.16; stroke: none; }
+.disp .fl.c { fill: var(--cyan); }
+.disp .ax { stroke: #232c35; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.disp text { fill: var(--muted); font: 10px var(--font-mono); }
+.rack { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 8px; align-items: stretch; grid-auto-flow: dense; }
+@container (min-width: 540px) { .mod.w2 { grid-column: span 2; } }
+.mod { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; display: grid; grid-template-rows: auto 1fr; min-width: 0; overflow: hidden; }
+.mh { background: var(--strip); padding: 5px 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 40px; }
+.mh h3 { display: flex; align-items: center; gap: 6px; margin-right: auto; }
+.mh h3::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+.mod.c .mh h3::before { background: var(--cyan); box-shadow: 0 0 6px var(--cyan); }
+.mh select, .mb select { font-size: 12px; padding-block: 3px; min-height: 30px; max-width: 100%; }
+.mh button, .mb button.tg { padding: 5px 8px; font: 600 11px/1 var(--font-display); min-height: 30px; min-width: 30px; text-transform: uppercase; letter-spacing: 0.05em; }
+@media (pointer: coarse) { .mh select, .mb select, .mh button, .mb button.tg { min-height: 44px; min-width: 44px; } }
+.mb { padding: 8px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.kg { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 10px 4px; }
+.opts { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: end; }
+label.sel { display: grid; gap: 2px; font: 500 10px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); min-width: 0; max-width: 100%; }
+.kn { display: grid; justify-items: center; gap: 2px; min-width: 0; text-align: center; }
+.knob { width: 46px; height: 46px; border-radius: 50%; cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+.knob svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+.knob .cap { fill: #262f39; stroke: #0a0d10; stroke-width: 1; }
+.knob .trk { fill: none; stroke: #0a0d10; stroke-width: 3; stroke-linecap: round; }
+.knob .val { fill: none; stroke: var(--cyan); stroke-width: 3; stroke-linecap: round; }
+.knob .ptr { stroke: var(--fg); stroke-width: 2.2; stroke-linecap: round; }
+.kn.changed .knob .val { stroke: var(--accent); }
+.kn.changed .kl { color: var(--accent); }
+.kn.locked .knob .cap { stroke: var(--warn); stroke-width: 2; stroke-dasharray: 3 2; }
+.kn.locked .knob { opacity: 0.7; }
+.kn.off { opacity: 0.4; }
+.kl { font: 500 10px/1.15 var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); overflow-wrap: anywhere; max-width: 100%; }
+.kv { font: 11px/1.2 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--fg); overflow-wrap: anywhere; max-width: 100%; }
+.hint { font-size: 11.5px; color: var(--muted); margin: 0; }
+.kbd { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 8px; }
+.keys { display: flex; min-width: 660px; }
+.kw { position: relative; flex: 1 0 44px; }
+.kw .w { width: 100%; height: 86px; background: #e9edf0; color: #5a646e; border: 1px solid #0a0d10; border-radius: 0 0 4px 4px; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 5px; font: 10px var(--font-mono); }
+.kw .b { position: absolute; z-index: 1; top: 0; right: -15px; width: 30px; height: 54px; min-height: 0; padding: 0; background: #0a0d10; border: 1px solid #000; border-radius: 0 0 3px 3px; }
+.kw button:hover:not(:disabled), .kw button.on { background: var(--accent); border-color: var(--accent); }
+.pknobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 14px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 14px 10px; max-height: 620px; overflow: auto; }
+@media (prefers-reduced-motion: no-preference) { button, .drop { transition: border-color .12s, background-color .12s; } }
+.disp { position: relative; }
+.disp .tag { position: absolute; right: 6px; top: 3px; left: 6px; text-align: right; font: 10px/1.3 var(--font-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>FXP <span>Forge</span></h1>
+    <p>Crea, modifica e genera preset VST2 (.fxp) e banchi (.fxb) senza aprire FL Studio.</p>
+  </header>
+
+  <div class="grid">
+    <div class="col">
+      <section class="panel" aria-labelledby="h-open">
+        <h2 id="h-open">Apri</h2>
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Apri un file .fxp o .fxb">
+          <strong>Trascina qui un .fxp o .fxb</strong>
+          <span>oppure clicca per sceglierlo</span>
+        </div>
+        <input type="file" id="fileIn" accept=".fxp,.fxb" hidden>
+        <details id="newDetails">
+          <summary>Nuovo preset da zero</summary>
+          <div class="fields">
+            <label class="f">Plugin ID (4 caratteri)<input type="text" id="nId" maxlength="10" value="XmpL"></label>
+            <label class="f">Versione plugin<input type="number" id="nVer" value="1" step="1"></label>
+            <label class="f">Numero parametri<input type="number" id="nCount" value="16" min="1" max="20000" step="1"></label>
+            <label class="f">Valore iniziale<input type="number" id="nInit" value="0.5" min="0" max="1" step="0.01"></label>
+            <label class="f wide">Nome preset<input type="text" id="nName" maxlength="28" value="Init"></label>
+          </div>
+          <div class="row" style="margin-top:10px"><button class="primary" id="nCreate">Crea preset</button></div>
+          <p class="note" style="margin-top:8px">ID e numero parametri devono corrispondere a quelli del plugin, altrimenti il plugin rifiuta il preset. Il modo più sicuro è aprire un preset esistente del plugin e partire da lì.</p>
+        </details>
+      </section>
+
+      <section class="panel" aria-labelledby="h-info">
+        <div class="row spread"><h2 id="h-info">File</h2><span class="pill" id="kindPill">Esempio</span></div>
+        <dl class="info" id="info"></dl>
+        <div class="warnbox" id="warns" hidden></div>
+      </section>
+
+      <section class="panel" id="bankPanel" aria-labelledby="h-bank" hidden>
+        <div class="row spread"><h2 id="h-bank">Preset nel banco</h2><span class="mono" id="bankCount" style="font-size:12px;color:var(--muted)"></span></div>
+        <ul class="proglist" id="progList"></ul>
+        <div class="row"><button id="splitZip">Esporta tutti come .fxp (ZIP)</button></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-util">
+        <h2 id="h-util">Unisci in un banco</h2>
+        <p class="note">Scegli più .fxp dello stesso plugin (a parametri) per creare un unico banco .fxb.</p>
+        <input type="file" id="mergeIn" accept=".fxp" multiple hidden>
+        <div class="row"><button id="mergeBtn">Scegli i .fxp da unire…</button></div>
+      </section>
+    </div>
+
+    <div class="col">
+      <!-- Editor parametri (FxCk) -->
+      <section class="synth" id="paramEditor" aria-label="Editor dei parametri">
+        <div class="example" id="exampleNote">
+          <div>Questo è un preset di esempio, non appartiene a nessun synth reale e quindi non si può ascoltare. Il pulsante <strong>Ascolta</strong> compare quando apri una patch di <strong>Surge XT</strong>: per esempio da <span class="mono">C:\ProgramData\Surge XT\patches_factory</span>.</div>
+          <div class="row" style="margin-top:8px">
+            <button class="primary" id="openInit" disabled>Apri la patch iniziale di Surge XT</button>
+            <span class="note" id="openInitNote">Serve l'anteprima audio: avvia "Avvia FXP Forge.bat".</span>
+          </div>
+        </div>
+        <div class="sbar">
+          <label class="f" style="grid-column: span 2">Nome preset (max 28 caratteri)<input type="text" id="pName" maxlength="28"></label>
+          <div class="act">
+            <button class="primary" id="saveFxp">Salva .fxp</button>
+            <button id="saveFxb" hidden>Salva banco .fxb</button>
+          </div>
+        </div>
+
+        <div class="gen">
+          <div class="box">
+            <h3>Varia</h3>
+            <div class="slider"><span style="font-size:12px;color:var(--muted)">Intensità</span><input type="range" id="mutAmt" min="1" max="100" value="15" aria-label="Intensità della variazione"><output id="mutOut">±15%</output></div>
+            <div class="row">
+              <button id="mutBtn">Muta</button>
+              <button id="rndBtn">Casuale</button>
+              <button id="resetBtn">Ripristina</button>
+            </div>
+            <label class="f">Seed (vuoto = sempre diverso)<input type="text" id="seed" placeholder="es. bass-01"></label>
+          </div>
+          <div class="box">
+            <h3>Morph verso un altro preset</h3>
+            <input type="file" id="morphIn" accept=".fxp,.fxb" hidden>
+            <div class="row"><button id="morphLoad">Carica preset B…</button><span class="note" id="morphName">Nessun preset B</span></div>
+            <div class="slider"><span style="font-size:12px;color:var(--muted)">A → B</span><input type="range" id="morphT" min="0" max="100" value="50" aria-label="Posizione del morph" disabled><output id="morphOut">50%</output></div>
+            <div class="row"><button id="morphApply" disabled>Applica morph</button></div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="tabs" role="group" aria-label="Vista dei parametri">
+            <button id="viewKnobs" aria-pressed="true">Manopole</button>
+            <button id="viewList" aria-pressed="false">Lista</button>
+          </div>
+          <input type="text" id="filter" placeholder="Filtra parametri per nome o numero" aria-label="Filtra parametri" style="flex:1 1 200px">
+          <span class="note" id="lockInfo"></span>
+        </div>
+        <div class="pknobs" id="pknobs" data-knobs="gen"></div>
+        <p class="hint" id="pknobsHint">Trascina una manopola su o giù (o usa le frecce). Shift = regolazione fine · doppio clic = valore originale · Alt+clic = blocca.</p>
+        <div class="params" id="plistWrap" hidden>
+          <div class="head"><span>#</span><span>Parametro</span><span>Valore</span><span>0 – 1</span><span title="Blocca il parametro" aria-label="Blocca">🔒︎</span></div>
+          <div class="plist" id="plist"></div>
+        </div>
+        <details>
+          <summary>Nomi dei parametri</summary>
+          <p class="note">Un nome per riga, nell'ordine del plugin. Vengono ricordati in questo browser per questo Plugin ID.</p>
+          <textarea id="labels" spellcheck="false"></textarea>
+          <div class="row" style="margin-top:8px"><button id="labelsSave">Usa questi nomi</button></div>
+        </details>
+      </section>
+
+      <!-- Editor chunk (FPCh / FBCh) -->
+      <section class="panel" id="chunkEditor" aria-labelledby="h-chunk" hidden>
+        <h2 id="h-chunk">Preset a chunk</h2>
+        <p class="note">Questo plugin salva il suono in un blocco di dati proprietario (chunk), non come lista di parametri. FXP Forge può rinominarlo, cambiarne l'intestazione, estrarre o sostituire il chunk, ma non può modificarne i suoni: il contenuto lo capisce solo il plugin.</p>
+        <div class="fields">
+          <label class="f wide">Nome preset<input type="text" id="cName" maxlength="28"></label>
+          <label class="f">Plugin ID<input type="text" id="cId" maxlength="10"></label>
+          <label class="f">Versione plugin<input type="number" id="cVer" step="1"></label>
+        </div>
+        <pre class="hex" id="hex"></pre>
+        <input type="file" id="chunkIn" hidden>
+        <div class="row">
+          <button class="primary" id="cSave">Salva</button>
+          <button id="cExport">Esporta chunk (.bin)</button>
+          <button id="cReplace">Sostituisci chunk…</button>
+        </div>
+      </section>
+
+      <!-- Editor Surge XT: pannello synth -->
+      <section class="synth" id="surgeEditor" aria-label="Patch Surge XT" hidden>
+        <div class="sbar">
+          <label class="f">Nome<input type="text" id="sgName" maxlength="60"></label>
+          <label class="f">Categoria<input type="text" id="sgCat"></label>
+          <label class="f">Autore<input type="text" id="sgAuthor"></label>
+          <label class="f">Commento<input type="text" id="sgComment"></label>
+          <div class="act"><button class="primary" id="sgSave">Salva .fxp</button><button id="sgReset2" title="Annulla tutte le modifiche alla patch">Ripristina</button></div>
+        </div>
+
+        <div class="listen" id="sgListen">
+          <div style="display:grid;gap:8px;min-width:0">
+            <div class="row">
+              <button class="primary" id="sgPlay" disabled>Ascolta</button>
+              <button id="sgPlayOrig" disabled>Originale</button>
+              <select id="sgPhrase" aria-label="Cosa suonare">
+                <option value="note">Nota singola (C3)</option>
+                <option value="chord">Accordo (Cmaj7)</option>
+                <option value="bass">Giro di basso</option>
+                <option value="lead">Frase melodica</option>
+              </select>
+              <label class="chk"><input type="checkbox" id="sgAuto" checked> Ascolta a ogni modifica</label>
+            </div>
+            <div class="row" style="flex-wrap:nowrap;align-items:baseline"><span class="dot" id="sgDot"></span><span class="note" id="sgStatus">Controllo l'anteprima audio…</span></div>
+          </div>
+          <div class="disp" id="sgWave" role="img" aria-label="Forma d'onda dell'ultimo ascolto"></div>
+        </div>
+
+        <div class="row spread">
+          <div class="tabs" id="sgTabs" role="group" aria-label="Sezione del pannello">
+            <button data-tab="synth" aria-pressed="true">Synth</button>
+            <button data-tab="fx" aria-pressed="false">FX</button>
+            <button data-tab="list" aria-pressed="false">Lista</button>
+            <button data-tab="gen" aria-pressed="false">Genera</button>
+          </div>
+          <span class="note mono" id="sgInfo"></span>
+          <span class="note" id="sgCount"></span>
+        </div>
+
+        <div id="sgTab-synth" data-knobs="sg" style="display:grid;gap:8px;min-width:0">
+          <div class="mod"><div class="mh" id="sgSceneBar"></div></div>
+          <div class="rack" id="sgSynth"></div>
+          <div class="kbd" data-allow-overflow><div class="keys" id="sgKeys"></div></div>
+          <p class="hint">Trascina una manopola su o giù (o usa le frecce). Shift = regolazione fine · doppio clic = valore originale · Alt+clic = blocca. I grafici sono schematici: per il suono vero usa Ascolta o la tastiera.</p>
+        </div>
+
+        <div id="sgTab-fx" data-knobs="sg" hidden>
+          <div class="rack" id="sgFx"></div>
+        </div>
+
+        <div id="sgTab-list" style="display:grid;gap:8px" hidden>
+          <div class="row">
+            <select id="sgGroupView" aria-label="Mostra gruppo"></select>
+            <input type="text" id="sgFilter" placeholder="Filtra per nome (es. cutoff, attack)" aria-label="Filtra parametri" style="flex:1 1 200px">
+          </div>
+          <div class="params">
+            <div class="head"><span>Grp</span><span>Parametro</span><span>Valore</span><span>Numero</span><span title="Blocca il parametro" aria-label="Blocca">🔒︎</span></div>
+            <div class="plist" id="sgList"></div>
+          </div>
+        </div>
+
+        <div id="sgTab-gen" style="display:grid;gap:8px" hidden>
+          <div class="gen">
+            <div class="box">
+              <h3>Varia</h3>
+              <div class="slider"><span style="font-size:12px;color:var(--muted)">Intensità</span><input type="range" id="sgAmt" min="1" max="100" value="15" aria-label="Intensità della variazione"><output id="sgAmtOut">15%</output></div>
+              <div class="row">
+                <button id="sgMut">Muta</button>
+                <button id="sgRnd">Casuale</button>
+                <button id="sgReset">Ripristina</button>
+              </div>
+              <label class="f">Seed (vuoto = sempre diverso)<input type="text" id="sgSeed" placeholder="es. pad-07"></label>
+            </div>
+            <div class="box">
+              <h3>Cosa cambiare</h3>
+              <div class="checks" id="sgGroups"></div>
+              <label class="chk"><input type="checkbox" id="sgSwitch"> Cambia anche i tipi (oscillatori, filtri, effetti)</label>
+            </div>
+            <div class="box">
+              <h3>Morph verso un'altra patch</h3>
+              <input type="file" id="sgMorphIn" accept=".fxp" hidden>
+              <div class="row"><button id="sgMorphLoad">Carica patch B…</button><span class="note" id="sgMorphName">Nessuna patch B</span></div>
+              <div class="slider"><span style="font-size:12px;color:var(--muted)">A → B</span><input type="range" id="sgMorphT" min="0" max="100" value="50" aria-label="Posizione del morph" disabled><output id="sgMorphOut">50%</output></div>
+              <div class="row"><button id="sgMorphApply" disabled>Applica morph</button></div>
+            </div>
+          </div>
+          <div class="box">
+            <h3>Genera in serie</h3>
+            <div class="fields" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+              <label class="f">Quantità<input type="number" id="sgN" value="16" min="1" max="500" step="1"></label>
+              <label class="f">Metodo
+                <select id="sgMode">
+                  <option value="mutate">Varianti della patch attuale</option>
+                  <option value="random">Casuali (dentro gli intervalli tipici)</option>
+                  <option value="morph">Passi di morph A → B</option>
+                </select>
+              </label>
+              <label class="f">Prefisso nome<input type="text" id="sgPrefix" value="Var" maxlength="40"></label>
+            </div>
+            <div class="row"><button class="primary" id="sgGo">Genera ZIP di .fxp</button></div>
+            <p class="note">Usa intensità, gruppi e blocchi impostati sopra. Per vederle in Surge XT, estrai lo ZIP in Documenti\Surge XT\Patches\ (una sottocartella diventa una categoria) e aggiorna il browser delle patch.</p>
+          </div>
+          <p class="note" id="sgRangeNote"></p>
+        </div>
+        <p class="note">Le wavetable e le modulazioni della patch restano intatte.</p>
+      </section>
+
+      <!-- Generazione in serie -->
+      <section class="panel" id="batchPanel" aria-labelledby="h-batch">
+        <h2 id="h-batch">Genera in serie</h2>
+        <div class="fields" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));">
+          <label class="f">Quantità<input type="number" id="bN" value="16" min="1" max="1000" step="1"></label>
+          <label class="f">Metodo
+            <select id="bMode">
+              <option value="mutate">Varianti del preset attuale</option>
+              <option value="random">Totalmente casuali</option>
+              <option value="morph">Passi di morph A → B</option>
+            </select>
+          </label>
+          <label class="f">Intensità (%)<input type="number" id="bAmt" value="15" min="1" max="100" step="1"></label>
+          <label class="f">Prefisso nome<input type="text" id="bPrefix" value="Var" maxlength="20"></label>
+          <label class="f">Formato
+            <select id="bOut">
+              <option value="fxb">Un banco .fxb</option>
+              <option value="zip">ZIP di file .fxp</option>
+            </select>
+          </label>
+        </div>
+        <div class="row"><button class="primary" id="bGo">Genera e salva</button><span class="note" id="bNote">I parametri bloccati restano invariati in tutte le varianti.</span></div>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="fxp-core.js"></script>
+<script src="surge-core.js"></script>
+<script src="surge-ranges.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+
+  const S = {
+    fileName: null,
+    kind: 'fxp',            // 'fxp' | 'fxb'
+    bank: null,             // metadati del banco se kind === 'fxb'
+    programs: [],           // [{type:'params'|'chunk', fxID, fxVersion, numParams, name, params|chunk, version}]
+    original: [],
+    sel: 0,
+    bankChunk: null,        // per FBCh
+    locked: new Set(),
+    labels: [],
+    morphB: null,
+    warnings: [],
+    example: true,
+  };
+
+  // ---------- utilità ----------
+  let toastTimer;
+  function toast(msg, err) {
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast' + (err ? ' err' : '');
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, err ? 6000 : 2800);
+  }
+  function download(bytes, name) {
+    const blob = new Blob([bytes], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Salvato ' + name);
+  }
+  function readFile(f) {
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = () => res(r.result);
+      r.onerror = () => rej(new Error('Impossibile leggere ' + f.name));
+      r.readAsArrayBuffer(f);
+    });
+  }
+  function fmtBytes(n) { return n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1) + ' KB' : (n / 1048576).toFixed(2) + ' MB'; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  function cur() { return S.programs[S.sel]; }
+  function clone(p) {
+    return Object.assign({}, p, { params: p.params ? Array.from(p.params) : undefined, chunk: p.chunk ? new Uint8Array(p.chunk) : undefined });
+  }
+  function rng() { const s = $('seed').value.trim(); return FXP.makeRng(s === '' ? Math.random() + ':' + Date.now() : s); }
+  function baseName() { return FXP.safeFileName((S.fileName || 'preset').replace(/\.(fxp|fxb)$/i, '')); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage non disponibile */ } }
+
+  // ---------- caricamento ----------
+  function loadParsed(parsed, fileName, size) {
+    S.fileName = fileName;
+    S.warnings = parsed.warnings || [];
+    S.example = false;
+    S.sel = 0;
+    S.locked = new Set();
+    S.morphB = null;
+    S.bankChunk = null;
+    S.size = size;
+    S.view = null;
+    if (parsed.kind === 'fxp') {
+      S.kind = 'fxp'; S.bank = null;
+      S.programs = [Object.assign({}, parsed, { params: parsed.params ? Array.from(parsed.params) : undefined })];
+    } else {
+      S.kind = 'fxb';
+      S.bank = { type: parsed.type, fxID: parsed.fxID, fxVersion: parsed.fxVersion, version: parsed.version, currentProgram: parsed.currentProgram, numPrograms: parsed.numPrograms };
+      if (parsed.type === 'params') {
+        S.programs = parsed.programs.map((p) => Object.assign({}, p, { params: Array.from(p.params) }));
+        S.sel = Math.min(Math.max(0, parsed.currentProgram | 0), Math.max(0, S.programs.length - 1));
+      } else {
+        S.bankChunk = parsed.chunk;
+        S.programs = [{ type: 'chunk', fxID: parsed.fxID, fxVersion: parsed.fxVersion, numParams: parsed.numPrograms, name: '', chunk: parsed.chunk, version: parsed.version, isBankChunk: true }];
+      }
+    }
+    S.original = S.programs.map(clone);
+    const p = cur();
+    S.labels = p ? loadLabels(p.fxID) : [];
+    $('morphName').textContent = 'Nessun preset B';
+    renderAll();
+  }
+
+  async function openFile(f) {
+    if (!f) return;
+    try {
+      const buf = await readFile(f);
+      const parsed = FXP.parse(buf);
+      loadParsed(parsed, f.name, buf.byteLength);
+      toast('Aperto ' + f.name);
+    } catch (e) { toast(e.message, true); }
+  }
+
+  function loadLabels(fxID) {
+    const raw = lsGet('fxpforge.labels.' + fxID);
+    return raw ? raw.split('\n') : [];
+  }
+
+  // ---------- rendering ----------
+  function renderAll() {
+    renderInfo();
+    renderBank();
+    const p = cur();
+    const isChunk = p && p.type === 'chunk';
+    const isSurge = isChunk && !p.isBankChunk && SURGE.isSurgeChunk(p.chunk);
+    if (isSurge && (!SG || SG.prog !== p)) loadSurge(p);
+    if (!isSurge) SG = null;
+    $('paramEditor').hidden = isChunk;
+    $('chunkEditor').hidden = !isChunk || isSurge;
+    $('surgeEditor').hidden = !isSurge;
+    $('batchPanel').hidden = isChunk;
+    $('exampleNote').hidden = !S.example;
+    if (isSurge) renderSurge();
+    else if (isChunk) renderChunk();
+    else renderParams();
+  }
+
+  // ---------- Surge XT ----------
+  const RANGES = globalThis.SURGE_RANGES || {};
+  let SG = null; // { prog, s (originale), vals {nome: valore modificato}, locked Set, morphB }
+  const GROUP_LABEL = Object.fromEntries(SURGE.GROUPS.map((g) => [g.id, g.label]));
+  const GROUP_SHORT = { osc: 'Osc', mix: 'Mix', filter: 'Filtro', env: 'Env', lfo: 'LFO', scene: 'Scena', fx: 'FX', global: 'Glob' };
+  const DEFAULT_GROUPS = new Set(['osc', 'filter', 'env', 'lfo', 'scene', 'fx']);
+
+  (function initSurgeUi() {
+    $('sgGroups').innerHTML = SURGE.GROUPS.map((g) =>
+      `<label class="chk"><input type="checkbox" value="${g.id}"${DEFAULT_GROUPS.has(g.id) ? ' checked' : ''}> ${esc(g.label)}</label>`).join('');
+    $('sgGroupView').innerHTML = '<option value="">Tutti i gruppi</option>' +
+      SURGE.GROUPS.map((g) => `<option value="${g.id}">${esc(g.label)}</option>`).join('');
+    $('sgRangeNote').textContent = Object.keys(RANGES).length
+      ? 'Gli intervalli dei parametri sono quelli osservati in ' + (RANGES.volume ? RANGES.volume.n : 'molte') + ' patch Surge XT installate su questo PC; i generatori restano dentro questi limiti.'
+      : 'Tabella degli intervalli mancante (surge-ranges.js): Muta e Casuale non sono disponibili.';
+  })();
+
+  function loadSurge(p) {
+    SG = { prog: p, s: SURGE.parse(p.chunk), vals: {}, locked: new Set(), morphB: null };
+    SV.scene = Math.round(sgV('scene_active', 0)) === 1 ? 'b' : 'a'; // si parte dalla scena che suona
+    $('sgMorphName').textContent = 'Nessuna patch B';
+    $('sgMorphT').disabled = true; $('sgMorphApply').disabled = true;
+  }
+  function sgCurrent() { // patch con le modifiche applicate
+    return Object.keys(SG.vals).length ? SURGE.parse(SURGE.build(SG.s, SG.vals, null)) : SG.s;
+  }
+  function sgMeta() {
+    return { name: $('sgName').value, category: $('sgCat').value, author: $('sgAuthor').value, comment: $('sgComment').value };
+  }
+  function sgOpts(mode) {
+    const groups = new Set(Array.from($('sgGroups').querySelectorAll('input:checked')).map((i) => i.value));
+    return { mode, amount: $('sgAmt').value / 100, groups, switches: $('sgSwitch').checked, locked: SG.locked };
+  }
+  function sgRng() { const s = $('sgSeed').value.trim(); return FXP.makeRng(s === '' ? Math.random() + ':' + Date.now() : s); }
+  function sgVal(p) { return p.name in SG.vals ? SG.vals[p.name] : p.num; }
+  function sgRange(p) {
+    // il volume di scena (0…1) condivide la chiave con il volume globale (in dB): intervallo proprio
+    if (/^[ab]_volume$/.test(p.name)) return { t: 2, min: 0, max: 1, lo: 0.5, hi: 1 };
+    return RANGES[SURGE.rangeKey(p.name, (n) => {
+      const i = SG.s.index[n];
+      if (i == null) return 'x';
+      return Math.round(sgVal(SG.s.params[i]));
+    })];
+  }
+  function prettyName(n) {
+    return n.replace(/^([ab])_/, (_, s) => s.toUpperCase() + ' · ').replace(/_/g, ' ');
+  }
+  function fmtNum(v, type) { return type === 0 ? String(Math.round(v)) : (Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(3)); }
+
+  function renderSurge() {
+    const m = SG.s.meta;
+    $('sgName').value = 'name' in (SG.meta || {}) ? SG.meta.name : m.name;
+    $('sgCat').value = SG.meta ? SG.meta.category : m.category;
+    $('sgAuthor').value = SG.meta ? SG.meta.author : m.author;
+    $('sgComment').value = SG.meta ? SG.meta.comment : m.comment;
+    const wt = SG.s.wtSizes.filter((x) => x > 0).length;
+    $('sgInfo').textContent = `${SG.s.params.length} parametri · rev ${SG.s.revision ?? '?'}${wt ? ' · ' + wt + ' wavetable' : ''}`;
+    renderSurgeView();
+  }
+
+  function renderSurgeList() {
+    const q = $('sgFilter').value.trim().toLowerCase();
+    const gv = $('sgGroupView').value;
+    const html = [];
+    let shown = 0;
+    for (const p of SG.s.params) {
+      const g = SURGE.groupOf(p.name);
+      if (gv && g !== gv) continue;
+      const label = prettyName(p.name);
+      if (q && !label.toLowerCase().includes(q) && !p.name.toLowerCase().includes(q)) continue;
+      if (++shown > 400) continue;
+      const v = sgVal(p);
+      const r = sgRange(p);
+      const changed = p.name in SG.vals;
+      const locked = SG.locked.has(p.name);
+      let ctl;
+      if (p.type === 2 && r && r.max > r.min) {
+        const lo = Math.min(r.min, v), hi = Math.max(r.max, v);
+        ctl = `<input type="range" min="${lo}" max="${hi}" step="${(hi - lo) / 1000}" value="${v}" aria-label="${esc(label)}" data-k="r">`;
+      } else if (p.type === 0 && r && r.vals && r.vals.length > 1 && r.vals.length <= 64) {
+        const vals = r.vals.includes(Math.round(v)) ? r.vals : r.vals.concat([Math.round(v)]).sort((a, b) => a - b);
+        ctl = `<select data-k="s" aria-label="${esc(label)}">${vals.map((x) => `<option${x === Math.round(v) ? ' selected' : ''}>${x}</option>`).join('')}</select>`;
+      } else ctl = '<span class="note">—</span>';
+      html.push(`<div class="prow${changed ? ' changed' : ''}${locked ? ' locked' : ''}" data-n="${esc(p.name)}">
+        <span class="grp" title="${esc(GROUP_LABEL[g])}">${GROUP_SHORT[g]}</span>
+        <span class="lbl" title="${esc(p.name)}${r ? ' · tipico ' + fmtNum(r.lo, p.type) + ' … ' + fmtNum(r.hi, p.type) : ''}">${esc(label)}</span>
+        ${ctl}
+        <input type="number" step="${p.type === 0 ? 1 : 'any'}" value="${fmtNum(v, p.type)}" aria-label="${esc(label)} valore" data-k="n">
+        <button class="lock" data-k="l" aria-pressed="${locked}" title="${locked ? 'Sblocca' : 'Blocca'}: un parametro bloccato non cambia con Muta, Casuale e Morph">${LOCK_SVG}</button>
+      </div>`);
+    }
+    if (shown > 400) html.push(`<div class="prow"><span></span><span class="note" style="grid-column: 2 / -1">Mostrati 400 parametri su ${shown}: usa il filtro o scegli un gruppo per vedere gli altri.</span></div>`);
+    $('sgList').innerHTML = html.join('') || '<div class="prow"><span></span><span class="note" style="grid-column: 2 / -1">Nessun parametro corrisponde al filtro.</span></div>';
+    $('sgCount').textContent = `${Object.keys(SG.vals).length} modificati · ${SG.locked.size} bloccati`;
+  }
+
+  // ---------- manopole (condivise tra editor generico e pannello Surge) ----------
+  const KNOB_ARC = 'M8.69 31.31 A16 16 0 1 1 31.31 31.31';
+  const clamp1 = (t) => Math.min(1, Math.max(0, Number.isFinite(t) ? t : 0));
+  function knobHtml(attrs, label, t, text, cls, title) {
+    t = clamp1(t);
+    return `<div class="kn${cls}" ${attrs} title="${esc(title)}"><div class="knob" role="slider" tabindex="0" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(t * 100)}" aria-valuetext="${esc(text)}" data-t="${t}"><svg viewBox="0 0 40 40" aria-hidden="true"><path class="trk" d="${KNOB_ARC}"/><path class="val" d="${KNOB_ARC}" pathLength="100" stroke-dasharray="${(t * 100).toFixed(2)} 100"/><circle class="cap" cx="20" cy="20" r="11.5"/><line class="ptr" x1="20" y1="17" x2="20" y2="10.5" transform="rotate(${(-135 + t * 270).toFixed(1)} 20 20)"/></svg></div><span class="kl">${esc(label)}</span><span class="kv">${esc(text)}</span></div>`;
+  }
+  function setKnob(kn, t, text) {
+    const k = kn.querySelector('.knob');
+    k.dataset.t = t;
+    k.setAttribute('aria-valuenow', Math.round(t * 100));
+    k.setAttribute('aria-valuetext', text);
+    k.querySelector('.val').setAttribute('stroke-dasharray', (t * 100).toFixed(2) + ' 100');
+    k.querySelector('.ptr').setAttribute('transform', `rotate(${(-135 + t * 270).toFixed(1)} 20 20)`);
+    kn.querySelector('.kv').textContent = text;
+  }
+  const isSg = (kn) => kn.closest('[data-knobs]').dataset.knobs === 'sg';
+  function knobInput(kn, t) { t = clamp1(t); if (isSg(kn)) sgKnobInput(kn, t); else genKnobInput(kn, t); }
+  function knobCommit(kn) { if (isSg(kn)) sgAutoListen(); }
+  function knobReset(kn) {
+    if (isSg(kn)) { delete SG.vals[kn.dataset.n]; renderSurgeView(); sgAutoListen(); return; }
+    const i = +kn.dataset.i, o = S.original[S.sel];
+    if (o && o.params) { cur().params[i] = o.params[i]; renderParams(); }
+  }
+  function knobLock(kn) {
+    const set = isSg(kn) ? SG.locked : S.locked;
+    const key = isSg(kn) ? kn.dataset.n : +kn.dataset.i;
+    if (set.has(key)) set.delete(key); else set.add(key);
+    kn.classList.toggle('locked', set.has(key));
+    if (isSg(kn)) sgCountUpd(); else updateLockInfo();
+  }
+  let knobDrag = null;
+  document.addEventListener('pointerdown', (e) => {
+    const k = e.target.closest('.knob'); if (!k || e.button) return;
+    e.preventDefault(); k.focus();
+    if (e.altKey) { knobLock(k.parentNode); return; }
+    try { k.setPointerCapture(e.pointerId); } catch (err) { /* puntatore non catturabile */ }
+    knobDrag = { k, y: e.clientY, t: +k.dataset.t, moved: false };
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!knobDrag) return;
+    const dy = knobDrag.y - e.clientY;
+    if (!knobDrag.moved && Math.abs(dy) < 2) return;
+    knobDrag.moved = true;
+    knobInput(knobDrag.k.parentNode, knobDrag.t + dy / (e.shiftKey ? 900 : 180));
+  });
+  const knobEnd = () => { if (knobDrag && knobDrag.moved && knobDrag.k.isConnected) knobCommit(knobDrag.k.parentNode); knobDrag = null; };
+  document.addEventListener('pointerup', knobEnd);
+  document.addEventListener('pointercancel', knobEnd);
+  document.addEventListener('dblclick', (e) => { const k = e.target.closest('.knob'); if (k) knobReset(k.parentNode); });
+  document.addEventListener('keydown', (e) => {
+    const k = e.target.closest && e.target.closest('.knob'); if (!k) return;
+    const step = e.shiftKey ? 0.001 : 0.01, t = +k.dataset.t;
+    const nt = { ArrowUp: t + step, ArrowRight: t + step, ArrowDown: t - step, ArrowLeft: t - step, PageUp: t + 0.1, PageDown: t - 0.1, Home: 0, End: 1 }[e.key];
+    if (nt == null) return;
+    e.preventDefault();
+    knobInput(k.parentNode, nt); knobCommit(k.parentNode);
+  });
+  document.addEventListener('focusin', (e) => { if (e.target.matches && e.target.matches('input[type=number]')) e.target.select(); });
+
+  function genKnobInput(kn, t) {
+    const i = +kn.dataset.i, p = cur();
+    p.params[i] = t;
+    setKnob(kn, t, t.toFixed(3));
+    const o = S.original[S.sel];
+    kn.classList.toggle('changed', !!(o && o.params && Math.abs(o.params[i] - t) > 1e-6));
+  }
+
+  // ---------- pannello synth di Surge XT ----------
+  // Nomi presi dal sorgente di Surge XT (SurgeStorage.h, sst-filters, oscillatori).
+  const OSC_TYPES = ['Classic', 'Sine', 'Wavetable', 'S&H Noise', 'Audio Input', 'FM3', 'FM2', 'Window', 'Modern', 'String', 'Twist', 'Alias'];
+  const UNI = ['Unison Detune', 'Unison Voices'];
+  const OSC_PARAMS = {
+    0: ['Shape', 'Width 1', 'Width 2', 'Sub Mix', 'Sync'].concat(UNI),
+    1: ['Shape', 'Feedback', 'Behavior', 'Low Cut', 'High Cut'].concat(UNI),
+    2: ['Morph', 'Skew Vert', 'Saturate', 'Formant', 'Skew Horiz'].concat(UNI),
+    3: ['Correlation', 'Width', 'Low Cut', 'High Cut', 'Sync'].concat(UNI),
+    5: ['M1 Amount', 'M1 Ratio', 'M2 Amount', 'M2 Ratio', 'M3 Amount', 'M3 Freq', 'Feedback'],
+    6: ['M1 Amount', 'M1 Ratio', 'M2 Amount', 'M2 Ratio', 'M1/2 Offset', 'M1/2 Phase', 'Feedback'],
+    7: ['Morph', 'Formant', 'Window', 'Low Cut', 'High Cut'].concat(UNI),
+    8: ['Sawtooth', 'Pulse', 'Multi', 'Width', 'Sync'].concat(UNI),
+    9: ['Exciter', 'Exciter Level', 'String 1 Decay', 'String 2 Decay', 'String 2 Detune', 'Balance', 'Stiffness'],
+    10: ['Engine', 'Harmonics', 'Timbre', 'Morph', 'Aux Mix', 'LPG Response', 'LPG Decay'],
+    11: ['Shape', 'Wrap', 'Mask', 'Threshold', 'Bitcrush'].concat(UNI),
+  };
+  const TWIST_ENGINES = ['Waveforms', 'Waveshaper', '2-Operator FM', 'Formant/PD', 'Harmonic', 'Wavetable', 'Chords', 'Vowels/Speech', 'Granular Cloud', 'Filtered Noise', 'Particle Noise', 'Inharmonic String', 'Modal Resonator', 'Analog Kick', 'Analog Snare', 'Analog Hi-Hat'];
+  const STRING_EXCITERS = ['Burst Noise', 'Burst Pink Noise', 'Burst Sine', 'Burst Ramp', 'Burst Triangle', 'Burst Square', 'Burst Sweep', 'Constant Noise', 'Constant Pink Noise', 'Constant Sine', 'Constant Triangle', 'Constant Ramp', 'Constant Square', 'Constant Sweep', 'Audio In', 'Scene A'];
+  const FILTER_TYPES = ['Off', 'LP 12 dB', 'LP 24 dB', 'LP Legacy Ladder', 'HP 12 dB', 'HP 24 dB', 'BP 12 dB', 'N 12 dB', 'FX Comb +', 'FX Sample & Hold', 'LP Vintage Ladder', 'LP OB-Xd 12 dB', 'LP OB-Xd 24 dB', 'LP K35', 'HP K35', 'LP Diode Ladder', 'LP Cutoff Warp', 'HP Cutoff Warp', 'N Cutoff Warp', 'BP Cutoff Warp', 'HP OB-Xd 12 dB', 'N OB-Xd 12 dB', 'BP OB-Xd 12 dB', 'BP 24 dB', 'N 24 dB', 'FX Comb -', 'FX Allpass', 'FX Cutoff Warp AP', 'LP Res Warp', 'HP Res Warp', 'N Res Warp', 'BP Res Warp', 'FX Res Warp AP', 'MULTI Tri-pole', 'MULTI Fast SVF', 'MULTI Xpander', 'LP Cascade SVF', 'HP Cascade SVF', 'BP Cascade SVF', 'N Cascade SVF', 'FX Cascade SVF Peak', 'FX Cascade SVF AP'];
+  const FX_TYPES = ['Off', 'Delay', 'Reverb 1', 'Phaser', 'Rotary Speaker', 'Distortion', 'EQ', 'Frequency Shifter', 'Conditioner', 'Chorus', 'Vocoder', 'Reverb 2', 'Flanger', 'Ring Modulator', 'Airwindows', 'Neuron', 'Graphic EQ', 'Resonator', 'CHOW', 'Exciter', 'Ensemble', 'Combulator', 'Nimbus', 'Tape', 'Treemonster', 'Waveshaper', 'Mid-Side Tool', 'Spring Reverb', 'Bonsai', 'Audio Input', 'Floaty Delay', 'Convolution'];
+  const LFO_SHAPES = ['Sine', 'Triangle', 'Square', 'Sawtooth', 'Noise', 'Sample & Hold', 'Envelope', 'Step Sequencer', 'MSEG', 'Formula'];
+  const PLAY_MODES = ['Poly', 'Mono', 'Mono ST', 'Mono FP', 'Mono ST+FP', 'Latch'];
+  const FM_ROUTING = ['Off', '2 > 1', '3 > 2 > 1', '2 > 1 < 3'];
+  const FILTER_CONFIG = ['Serial 1', 'Serial 2', 'Serial 3', 'Dual 1', 'Dual 2', 'Stereo', 'Ring', 'Wide'];
+  const SCENE_MODES = ['Single', 'Key Split', 'Dual', 'Channel Split'];
+  const WS_TYPES = ['Off', 'Soft', 'Hard', 'Asym', 'Sine', 'Digital', 'Harm 2', 'Harm 3', 'Harm 4', 'Harm 5', 'FullRect', 'HalfPos', 'HalfNeg', 'SoftRect', '1Fold', '2Fold', 'WCFold', 'Add12', 'Add13', 'Add14', 'Add15', 'Add1-5', 'AddSaw3', 'AddSqr3', 'Fuzz', 'SoftFz', 'HeavyFz', 'CenterFz', 'EdgeFz', 'Sin+x', 'Sin2x+x', 'Sin3x+x', 'Sin7x+x', 'Sin10x+x', '2Cycle', '7Cycle', '10Cycle', '2CycleB', '7CycleB', '10CycleB', 'Medium', 'OJD', 'Sft1Fld'];
+
+  const SV = { scene: 'a', tab: 'synth', env: 0, lfo: 0 };
+  function sgP(n) { const i = SG.s.index[n]; return i == null ? null : SG.s.params[i]; }
+  function sgV(n, d) { const p = sgP(n); const v = p ? sgVal(p) : NaN; return Number.isFinite(v) ? v : d; }
+  function sgIdx(re) {
+    const out = new Set();
+    for (const p of SG.s.params) { const m = p.name.match(re); if (m) out.add(+m[1]); }
+    return Array.from(out).sort((a, b) => a - b);
+  }
+  function fmtTime(s) { return s < 1 ? (s * 1000).toFixed(s < 0.01 ? 1 : 0) + ' ms' : s.toFixed(2) + ' s'; }
+  function fmtHz(f) { return f >= 1000 ? (f / 1000).toFixed(2) + ' kHz' : f.toFixed(f < 10 ? 2 : 0) + ' Hz'; }
+  function sgFmt(name, v) {
+    const b = name.replace(/^[ab]_/, '');
+    if (/^(env\d+_(attack|decay|release)|lfo\d+_(delay|attack|hold|decay|release)|portamento)$/.test(b)) return fmtTime(2 ** v);
+    if (/^lfo\d+_rate$/.test(b)) return fmtHz(2 ** v);
+    if (/^filter\d+_cutoff$/.test(b) || b === 'lowcut') return fmtHz(440 * 2 ** (v / 12));
+    if (/^(filter\d+_envmod|pitch|osc\d+_pitch)$/.test(b)) return v.toFixed(2) + ' st';
+    if (/^(vca_level|vca_velsense|ws_drive|fm_depth|level_pfg)$/.test(b)) return v.toFixed(1) + ' dB';
+    const r = sgRange(sgP(name));
+    if (r && r.min >= -1 && r.max <= 1) return Math.round(v * 100) + ' %';
+    return fmtNum(v, 2);
+  }
+  function sgCountUpd() { $('sgCount').textContent = `${Object.keys(SG.vals).length} modificati · ${SG.locked.size} bloccati`; }
+
+  /** Controllo per un parametro: manopola (float), interruttore (0/1) o menu (interi). '' se non c'è. */
+  function ctl(name, label, names, bare, off) {
+    const p = sgP(name); if (!p) return null;
+    const v = sgVal(p), r = sgRange(p);
+    const cls = (name in SG.vals ? ' changed' : '') + (SG.locked.has(name) ? ' locked' : '') + (off ? ' off' : '');
+    if (p.type === 2) {
+      if (!r || !(r.max > r.min) || !Number.isFinite(v) || Math.max(Math.abs(r.min), Math.abs(r.max), Math.abs(v)) > 1e6) return null; // intervalli spuri
+
+      const lo = Math.min(r.min, v), hi = Math.max(r.max, v);
+      return { k: 'k', h: knobHtml(`data-n="${esc(name)}" data-lo="${lo}" data-hi="${hi}"`, label, (v - lo) / (hi - lo), sgFmt(name, v), cls, (off ? off + ' · ' : '') + `${name} = ${fmtNum(v, 2)} · tipico ${fmtNum(r.lo, 2)} … ${fmtNum(r.hi, 2)}`) };
+    }
+    if (p.type !== 0 || !r || !r.vals) return null;
+    const cv = Math.round(v);
+    let vals = r.vals.filter((x) => Math.abs(x) < 1e6);
+    if (!vals.includes(cv)) vals = vals.concat([cv]).sort((a, b) => a - b);
+    if (vals.length < 2 || (vals.length > 24 && !names)) return null;
+    if (!names && vals.every((x) => x === 0 || x === 1))
+      return { k: 'o', h: `<button class="tg" data-n="${esc(name)}" data-tg aria-pressed="${cv === 1}" title="${esc(name)}">${esc(label)}</button>` };
+    const sel = `<select data-n="${esc(name)}" title="${esc(name)}"${bare ? ` aria-label="${esc(label)}"` : ''}>${vals.map((x) => `<option value="${x}"${x === cv ? ' selected' : ''}>${esc(names && names[x] != null ? names[x] : x)}</option>`).join('')}</select>`;
+    return { k: 'o', h: bare ? sel : `<label class="sel"><span>${esc(label)}</span>${sel}</label>` };
+  }
+  const H = (c) => (c ? c.h : '');
+  function mod(title, cls, head, graph, items) {
+    const its = items.filter(Boolean);
+    const opts = its.filter((x) => x.k === 'o').map((x) => x.h).join('');
+    const kn = its.filter((x) => x.k === 'k').map((x) => x.h).join('');
+    return `<div class="mod ${cls}"><div class="mh"><h3>${esc(title)}</h3>${head || ''}</div><div class="mb">${graph || ''}${opts ? `<div class="opts">${opts}</div>` : ''}${kn ? `<div class="kg">${kn}</div>` : ''}${!graph && !opts && !kn ? '<p class="hint">Nessun controllo disponibile per questo tipo.</p>' : ''}</div></div>`;
+  }
+
+  // ---- grafici schematici ----
+  const path = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+  const svgWrap = (inner, tag) => `<svg viewBox="0 0 300 90" preserveAspectRatio="none" aria-hidden="true"><line class="ax" x1="0" y1="45" x2="300" y2="45"/>${inner}</svg>${tag ? `<span class="tag">${esc(tag)}</span>` : ''}`;
+  function sample(f, n) { const pts = []; for (let i = 0; i <= n; i++) pts.push([i * 300 / n, 45 - 36 * f(i / n * 2)]); return pts; }
+  function hash(i) { const x = Math.sin(i * 127.1 + 3.3) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; }
+  const SIN = (x) => Math.sin(2 * Math.PI * x);
+  const TRI = (x) => 1 - 4 * Math.abs(((x + 0.25) % 1) - 0.5);
+  const SAW = (x) => 2 * (x % 1) - 1;
+  function graphSvg(kind, arg) {
+    const P = SV.scene + '_';
+    if (kind === 'osc') {
+      const t = Math.round(sgV(`${P}osc${arg}_type`, 0));
+      const f = { 0: SAW, 1: SIN, 2: (x) => 0.75 * SIN(x) + 0.3 * SIN(3 * x + 0.2), 3: (x) => hash(Math.floor(x * 12)), 4: () => 0,
+        5: (x) => Math.sin(2 * Math.PI * x + 2.2 * SIN(2 * x)), 6: (x) => Math.sin(2 * Math.PI * x + 1.4 * SIN(3 * x)),
+        7: (x) => SIN(3 * x) * (0.5 - 0.5 * Math.cos(2 * Math.PI * x)), 8: SAW, 9: (x) => SIN(4 * x) * Math.exp(-1.6 * x),
+        10: TRI, 11: (x) => Math.round(SIN(x) * 4) / 4 }[t] || SIN;
+      return svgWrap(`<path class="ln" d="${path(sample(f, t === 3 || t === 11 ? 300 : 120))}"/>`, (OSC_TYPES[t] || 'Tipo ' + t) + ' · simbolo');
+    }
+    if (kind === 'env') {
+      const g = (s) => sgV(`${P}env${arg}_${s}`, s === 'sustain' ? 1 : -8);
+      const w = (v) => 18 + 52 * clamp1((v + 8) / 13);
+      const xa = w(g('attack')), xd = xa + w(g('decay')), xs = xd + 46, xr = xs + w(g('release'));
+      const sy = 6 + (1 - clamp1(g('sustain'))) * 78, k = 300 / xr;
+      const d = path([[0, 84], [xa * k, 6], [xd * k, sy], [xs * k, sy], [300, 84]]);
+      return svgWrap(`<path class="fl c" d="${d}Z"/><path class="ln c" d="${d}"/>`, `A ${fmtTime(2 ** g('attack'))} · D ${fmtTime(2 ** g('decay'))} · R ${fmtTime(2 ** g('release'))}`);
+    }
+    if (kind === 'lfo') {
+      const sh = Math.round(sgV(`${P}lfo${arg}_shape`, 0)), mag = clamp1(sgV(`${P}lfo${arg}_magnitude`, 1));
+      const uni = Math.round(sgV(`${P}lfo${arg}_unipolar`, 0)) === 1;
+      const f = [SIN, TRI, (x) => (x % 1 < 0.5 ? 1 : -1), (x) => -SAW(x), (x) => { const i = Math.floor(x * 4), u = x * 4 - i, s = u * u * (3 - 2 * u); return hash(i) * (1 - s) + hash(i + 1) * s; }, (x) => hash(Math.floor(x * 4))][sh];
+      const tag = (LFO_SHAPES[sh] || 'Forma ' + sh) + ' · ' + fmtHz(2 ** sgV(`${P}lfo${arg}_rate`, 0));
+      if (!f) return svgWrap('', tag + ' · forma non disegnabile');
+      const pts = sample((x) => (uni ? (f(x) + 1) * mag - 1 : f(x) * mag), 300);
+      return svgWrap(`<path class="ln c" d="${path(pts)}"/>`, tag);
+    }
+    if (kind === 'filter') {
+      const t = Math.round(sgV(`${P}filter${arg}_type`, 0)), name = FILTER_TYPES[t] || 'Tipo ' + t;
+      const fc = 440 * 2 ** (sgV(`${P}filter${arg}_cutoff`, 0) / 12), Q = 0.7 + clamp1(sgV(`${P}filter${arg}_resonance`, 0)) * 9;
+      const fam = (name.match(/^(LP|HP|BP|N) /) || [])[1];
+      if (!fam) return svgWrap('<path class="ln c" d="M0 45L300 45"/>', name + (t ? ' · ' + fmtHz(fc) : ''));
+      const steep = /24 dB|Ladder|Cascade/.test(name) && (fam === 'LP' || fam === 'HP') ? 2 : 1;
+      const pts = [];
+      for (let i = 0; i < 150; i++) {
+        const w = 20 * 1000 ** (i / 149) / fc, den = Math.sqrt((1 - w * w) ** 2 + (w / Q) ** 2) || 1e-6;
+        const m = fam === 'LP' ? 1 / den : fam === 'HP' ? w * w / den : fam === 'BP' ? (w / Q) / den : Math.abs(1 - w * w) / den;
+        pts.push([i * 300 / 149, Math.min(88, Math.max(4, 45 - 20 * Math.log10(Math.max(m, 1e-4)) * steep * 1.5))]);
+      }
+      const d = path(pts);
+      return svgWrap(`<path class="fl c" d="${d}L300 90L0 90Z"/><path class="ln c" d="${d}"/>`, name + ' · ' + fmtHz(fc));
+    }
+    return '';
+  }
+  const graph = (kind, arg) => `<div class="disp" data-graph="${kind}" data-arg="${arg}">${graphSvg(kind, arg)}</div>`;
+  function sgGraphs() {
+    for (const el of $('sgSynth').querySelectorAll('[data-graph]')) el.innerHTML = graphSvg(el.dataset.graph, el.dataset.arg);
+  }
+
+  /** In modo Single suona solo la scena attiva; negli altri modi suonano entrambe. */
+  function sgSounding(scene) {
+    return Math.round(sgV('scenemode', 0)) !== 0 || (Math.round(sgV('scene_active', 0)) === 1 ? 'b' : 'a') === scene;
+  }
+  function renderSynth() {
+    const scenes = ['a', 'b'].filter((x) => SG.s.params.some((p) => p.name.startsWith(x + '_')));
+    if (!scenes.includes(SV.scene)) SV.scene = scenes[0] || 'a';
+    const P = SV.scene + '_';
+    $('sgSceneBar').innerHTML = '<h3>Scena</h3>' +
+      scenes.map((x) => `<button data-scene="${x}" aria-pressed="${x === SV.scene}" aria-label="Scena ${x.toUpperCase()}">${x.toUpperCase()}</button>`).join('') +
+      H(ctl('scenemode', 'Modo scene', SCENE_MODES)) + H(ctl('polylimit', 'Voci max')) + H(ctl('character', 'Carattere', ['Warm', 'Neutral', 'Bright'])) +
+      (sgSounding(SV.scene) ? '' : `<p class="warnbox" style="flex:1 1 100%;margin:0">La scena ${SV.scene.toUpperCase()} adesso non suona: in modo Single si sente solo la scena attiva (${SV.scene === 'a' ? 'B' : 'A'}), quindi queste manopole non cambiano l'audio. <button data-activate>Fai suonare la scena ${SV.scene.toUpperCase()}</button></p>`);
+    const on = (n) => Math.round(sgV(n, 0)) === 1;
+
+    const out = [];
+    const oscs = sgIdx(new RegExp(`^${P}osc(\\d+)_type$`)), mix = sgIdx(new RegExp(`^${P}level_o(\\d+)$`));
+    oscs.forEach((n, k) => {
+      const t = Math.round(sgV(`${P}osc${n}_type`, 0)), L = OSC_PARAMS[t] || [];
+      const items = [ctl(`${P}osc${n}_octave`, 'Ottava'), ctl(`${P}osc${n}_keytrack`, 'Keytrack'), ctl(`${P}osc${n}_retrigger`, 'Retrigger'), ctl(`${P}osc${n}_pitch`, 'Pitch')];
+      for (let i = 0; i < 7; i++) items.push(ctl(`${P}osc${n}_param${i}`, L[i] || 'Param ' + (i + 1), i === 0 ? (t === 10 ? TWIST_ENGINES : t === 9 ? STRING_EXCITERS : null) : null));
+      if (mix[k] != null) items.push(ctl(`${P}level_o${mix[k]}`, 'Livello', null, false, on(`${P}mute_o${mix[k]}`) && 'Oscillatore in mute'));
+      out.push(mod('Osc ' + (k + 1), '', H(ctl(`${P}osc${n}_type`, 'Tipo di oscillatore ' + (k + 1), OSC_TYPES, true)) + (mix[k] != null ? H(ctl(`${P}mute_o${mix[k]}`, 'Mute')) : ''), graph('osc', n), items));
+    });
+    const rings = [];
+    for (const p of SG.s.params.filter((q) => new RegExp(`^${P}level_ring\\d+$`).test(q.name))) {
+      const id = p.name.replace(/.*ring/, ''), nm = id.split('').join('×'), mute = `${P}mute_ring${id}`;
+      rings.push(ctl(mute, 'Mute ' + nm), ctl(p.name, 'Ring ' + nm, null, false, on(mute) && 'Ring in mute: togli Mute ' + nm + ' per sentirlo'));
+    }
+    const nOff = on(P + 'mute_noise') && 'Noise in mute';
+    out.push(mod('Mixer', '', H(ctl(P + 'mute_noise', 'Mute noise')), '', [ctl(P + 'level_noise', 'Noise', null, false, nOff), ctl(P + 'noisecol', 'Colore noise', null, false, nOff)].concat(rings, [ctl(P + 'level_pfg', 'Pre-filtro')])));
+
+    sgIdx(new RegExp(`^${P}filter(\\d+)_type$`)).forEach((n, k) => {
+      out.push(mod('Filtro ' + (k + 1), 'c', H(ctl(`${P}filter${n}_type`, 'Tipo di filtro ' + (k + 1), FILTER_TYPES, true)), graph('filter', n), [
+        ctl(`${P}filter${n}_subtype`, 'Sottotipo'), ctl(`${P}filter${n}_cutoff`, 'Cutoff'), ctl(`${P}filter${n}_resonance`, 'Reso'),
+        ctl(`${P}filter${n}_envmod`, 'Env'), ctl(`${P}filter${n}_keytrack`, 'Keytrack')]));
+    });
+    out.push(mod('Routing', 'c', '', '', [ctl(P + 'fb_config', 'Configurazione', FILTER_CONFIG), ctl(P + 'ws_type', 'Waveshaper', WS_TYPES),
+      ctl(P + 'f_balance', 'Bilancio'), ctl(P + 'feedback', 'Feedback'), ctl(P + 'lowcut', 'Low cut'), ctl(P + 'ws_drive', 'Drive', null, false, Math.round(sgV(P + 'ws_type', 0)) === 0 && 'Waveshaper spento: scegli un tipo per sentire il Drive')]));
+
+    const envs = sgIdx(new RegExp(`^${P}env(\\d+)_attack$`));
+    if (envs.length) {
+      SV.env = Math.min(SV.env, envs.length - 1);
+      const n = envs[SV.env], names = ['Amp', 'Filtro'];
+      const tabs = `<div class="tabs sm" role="group" aria-label="Inviluppo">${envs.map((_, k) => `<button data-env="${k}" aria-pressed="${k === SV.env}">${names[k] || 'Env ' + (k + 1)}</button>`).join('')}</div>`;
+      out.push(mod('Inviluppo', 'c w2', tabs, graph('env', n), [ctl(`${P}env${n}_mode`, 'Modo', ['Digitale', 'Analogico']),
+        ctl(`${P}env${n}_attack`, 'Attack'), ctl(`${P}env${n}_decay`, 'Decay'), ctl(`${P}env${n}_sustain`, 'Sustain'), ctl(`${P}env${n}_release`, 'Release')]));
+    }
+    const lfos = sgIdx(new RegExp(`^${P}lfo(\\d+)_rate$`));
+    if (lfos.length) {
+      SV.lfo = Math.min(SV.lfo, lfos.length - 1);
+      const n = lfos[SV.lfo], half = lfos.length / 2;
+      const nm = (k) => (lfos.length === 12 ? (k < half ? 'V' + (k + 1) : 'S' + (k - half + 1)) : String(k + 1));
+      const ttl = (k) => (lfos.length === 12 ? (k < half ? 'LFO di voce ' + (k + 1) : 'LFO di scena ' + (k - half + 1)) : 'LFO ' + (k + 1));
+      const tabs = `<div class="tabs sm" role="group" aria-label="LFO">${lfos.map((_, k) => `<button data-lfo="${k}" aria-pressed="${k === SV.lfo}" title="${ttl(k)}" aria-label="${ttl(k)}">${nm(k)}</button>`).join('')}</div>`;
+      const c = (s, l, names) => ctl(`${P}lfo${n}_${s}`, l, names);
+      out.push(mod('LFO', 'c w2', tabs, graph('lfo', n), [c('shape', 'Forma', LFO_SHAPES), c('trigmode', 'Trigger', ['Freerun', 'Keytrigger', 'Random']), c('unipolar', 'Unipolare'),
+        c('rate', 'Rate'), c('phase', 'Fase'), c('magnitude', 'Ampiezza'), c('deform', 'Deform'), c('delay', 'Delay'), c('attack', 'Attack'), c('hold', 'Hold'), c('decay', 'Decay'), c('sustain', 'Sustain'), c('release', 'Release')]));
+    }
+    const sends = sgIdx(new RegExp(`^${P}send_fx_(\\d+)$`)).map((n) => ctl(`${P}send_fx_${n}`, 'Send ' + n));
+    out.push(mod('Voce', '', '', '', [ctl(P + 'polymode', 'Modo', PLAY_MODES), ctl(P + 'octave', 'Ottava'), ctl(P + 'fm_switch', 'FM', FM_ROUTING),
+      ctl(P + 'volume', 'Volume'), ctl(P + 'pan', 'Pan'), ctl(P + 'pan2', 'Larghezza'), ctl(P + 'pitch', 'Pitch'), ctl(P + 'portamento', 'Glide'), ctl(P + 'drift', 'Drift'),
+      ctl(P + 'fm_depth', 'FM depth'), ctl(P + 'vca_level', 'VCA'), ctl(P + 'vca_velsense', 'Velocity')].concat(sends, [ctl('volume', 'Master')])));
+    $('sgSynth').innerHTML = out.join('');
+  }
+
+  function renderFx() {
+    const out = sgIdx(/^fx(\d+)_type$/).map((n) => {
+      const items = [];
+      for (let i = 0; i < 12; i++) items.push(ctl(`fx${n}_p${i}`, 'P' + (i + 1)));
+      return mod('FX ' + n, '', H(ctl(`fx${n}_type`, 'Tipo di effetto ' + n, FX_TYPES, true)), '', items.concat([ctl('volume_FX' + n, 'Livello')]));
+    });
+    $('sgFx').innerHTML = out.join('') || '<p class="hint">Questa patch non ha slot effetti.</p>';
+  }
+
+  function renderSurgeView() {
+    for (const b of $('sgTabs').children) b.setAttribute('aria-pressed', b.dataset.tab === SV.tab);
+    for (const t of ['synth', 'fx', 'list', 'gen']) $('sgTab-' + t).hidden = t !== SV.tab;
+    if (SV.tab === 'synth') renderSynth();
+    else if (SV.tab === 'fx') renderFx();
+    else if (SV.tab === 'list') renderSurgeList();
+    sgCountUpd();
+  }
+
+  function sgKnobInput(kn, t) {
+    const name = kn.dataset.n, lo = +kn.dataset.lo, hi = +kn.dataset.hi;
+    const v = lo + t * (hi - lo);
+    sgSet(name, v);
+    setKnob(kn, t, sgFmt(name, v));
+    kn.classList.toggle('changed', name in SG.vals);
+    if (SV.tab === 'synth') sgGraphs();
+    sgCountUpd();
+  }
+  let sgAutoTimer;
+  function sgAutoListen() {
+    if (!$('sgAuto').checked) return;
+    clearTimeout(sgAutoTimer);
+    sgAutoTimer = setTimeout(() => sgListen(false), 250);
+  }
+  $('surgeEditor').addEventListener('change', (e) => {
+    if (!e.target.matches('select[data-n]')) return;
+    sgSet(e.target.dataset.n, parseFloat(e.target.value));
+    renderSurgeView(); sgAutoListen();
+  });
+  $('surgeEditor').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.tab) SV.tab = b.dataset.tab;
+    else if (b.dataset.scene) SV.scene = b.dataset.scene;
+    else if ('activate' in b.dataset) { sgSet('scene_active', SV.scene === 'b' ? 1 : 0); sgAutoListen(); }
+    else if (b.dataset.env) SV.env = +b.dataset.env;
+    else if (b.dataset.lfo) SV.lfo = +b.dataset.lfo;
+    else if ('tg' in b.dataset) { sgSet(b.dataset.n, b.getAttribute('aria-pressed') === 'true' ? 0 : 1); sgAutoListen(); }
+    else return;
+    renderSurgeView();
+  });
+
+  // forma d'onda dell'ultimo ascolto (WAV PCM 16 bit)
+  async function sgDrawWave(blob) {
+    try {
+      const dv = new DataView(await blob.arrayBuffer());
+      let o = 12, ch = 1, start = 0, len = 0, peak = 0;
+      while (o + 8 <= dv.byteLength) {
+        const id = String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3)), sz = dv.getUint32(o + 4, true);
+        if (id === 'fmt ') ch = dv.getUint16(o + 10, true) || 1;
+        if (id === 'data') { start = o + 8; len = Math.min(sz, dv.byteLength - start); break; }
+        o += 8 + sz + (sz & 1);
+      }
+      const frames = Math.floor(len / (2 * ch)), bins = 300, top = [], bot = [];
+      if (!frames) throw new Error('vuoto');
+      for (let b = 0; b < bins; b++) {
+        let mn = 1, mx = -1;
+        const a = Math.floor(b * frames / bins), z = Math.max(a + 1, Math.floor((b + 1) * frames / bins));
+        const step = Math.max(1, Math.floor((z - a) / 64));
+        for (let i = a; i < z; i += step) { const s = dv.getInt16(start + i * 2 * ch, true) / 32768; if (s < mn) mn = s; if (s > mx) mx = s; }
+        peak = Math.max(peak, mx, -mn);
+        top.push([b, 45 - mx * 40]); bot.push([b, 45 - mn * 40]);
+      }
+      const d = path(top.concat(bot.reverse())) + 'Z';
+      $('sgWave').innerHTML = svgWrap(`<path class="fl" style="opacity:.5" d="${d}"/><path class="ln" d="${d}"/>`, peak < 0.003 ? 'Silenzio: questa patch non produce suono' : (frames / 44100).toFixed(1) + ' s');
+      return peak < 0.003;
+    } catch (e) { sgWaveEmpty('Forma d\'onda non disponibile'); return false; }
+  }
+  function sgWaveEmpty(msg) { $('sgWave').innerHTML = svgWrap('', msg); }
+  sgWaveEmpty('Ultimo ascolto');
+
+  // tastiera: una nota per tasto, suonata dall'anteprima
+  (function initKeys() {
+    const N = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const nm = (m) => N[m % 12] + (Math.floor(m / 12) - 1);
+    let h = '';
+    for (let m = 36; m <= 60; m++) {
+      if (N[m % 12].length > 1) continue;
+      const blk = m < 60 && N[(m + 1) % 12].length > 1;
+      h += `<div class="kw"><button class="w" data-m="${m}" aria-label="${nm(m)}">${m % 12 === 0 ? nm(m) : ''}</button>${blk ? `<button class="b" data-m="${m + 1}" aria-label="${nm(m + 1)}"></button>` : ''}</div>`;
+    }
+    $('sgKeys').innerHTML = h;
+    $('sgKeys').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-m]'); if (!b) return;
+      if (!PV.ready) { toast('Anteprima spenta: avvia "Avvia FXP Forge.bat" per suonare la tastiera.', true); return; }
+      b.classList.add('on'); setTimeout(() => b.classList.remove('on'), 300);
+      sgListen(false, 'key:' + b.dataset.m);
+    });
+  })();
+
+  function sgSet(name, v) {
+    const p = SG.s.params[SG.s.index[name]];
+    if (!Number.isFinite(v)) return;
+    if (p.type === 0) v = Math.round(v);
+    if (Math.abs(v - p.num) < 1e-9) delete SG.vals[name]; else SG.vals[name] = v;
+  }
+
+  $('sgList').addEventListener('input', (e) => {
+    const row = e.target.closest('.prow'); if (!row || !row.dataset.n) return;
+    const k = e.target.dataset.k;
+    if (k !== 'r' && k !== 'n' && k !== 's') return;
+    const name = row.dataset.n;
+    const v = parseFloat(e.target.value);
+    sgSet(name, v);
+    const p = SG.s.params[SG.s.index[name]];
+    if (k === 'r') row.querySelector('[data-k=n]').value = fmtNum(v, p.type);
+    if (k === 'n') { const r = row.querySelector('[data-k=r]'); if (r) r.value = v; }
+    row.classList.toggle('changed', name in SG.vals);
+    if (k === 's' || /_type$/.test(name)) renderSurgeList(); // il tipo cambia gli intervalli degli altri parametri
+    else sgCountUpd();
+  });
+  $('sgList').addEventListener('change', (e) => { if (e.target.dataset.k) sgAutoListen(); });
+  $('sgList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-k=l]'); if (!b) return;
+    const row = b.closest('.prow'); const n = row.dataset.n;
+    if (SG.locked.has(n)) SG.locked.delete(n); else SG.locked.add(n);
+    renderSurgeList();
+  });
+  ['sgName', 'sgCat', 'sgAuthor', 'sgComment'].forEach((id) => $(id).addEventListener('input', () => { SG.meta = sgMeta(); }));
+  $('sgFilter').addEventListener('input', renderSurgeList);
+  $('sgGroupView').addEventListener('change', renderSurgeList);
+  $('sgAmt').addEventListener('input', (e) => { $('sgAmtOut').textContent = e.target.value + '%'; });
+
+  function sgApplyGenerated(mode) {
+    const base = sgCurrent();
+    const out = SURGE.generate(base, RANGES, sgOpts(mode), sgRng());
+    for (const [k, v] of Object.entries(out)) sgSet(k, v);
+    renderSurgeView();
+    toast(Object.keys(out).length + ' parametri cambiati');
+    if ($('sgAuto').checked) sgListen(false);
+  }
+
+  // ---------- anteprima audio (server locale con Surge XT) ----------
+  const PV = { base: null, ready: false, audio: null, url: null, busy: false, timer: null };
+  const PV_CANDIDATES = location.protocol.startsWith('http') ? ['', 'http://127.0.0.1:8766'] : ['http://127.0.0.1:8766'];
+  function pvStatus(cls, msg) {
+    $('sgDot').className = 'dot ' + cls;
+    $('sgStatus').textContent = msg;
+    $('sgPlay').disabled = $('sgPlayOrig').disabled = !PV.ready || PV.busy;
+    $('openInit').disabled = !PV.ready;
+    $('openInitNote').textContent = PV.ready ? 'Anteprima audio pronta.'
+      : cls === 'busy' && !PV.busy ? 'Surge XT si sta caricando…'
+      : 'Serve l\'anteprima audio: avvia "Avvia FXP Forge.bat".';
+  }
+  $('openInit').addEventListener('click', async () => {
+    try {
+      const r = await fetch(PV.base + '/api/init-patch', { cache: 'no-store' });
+      if (!r.ok) throw new Error('Patch iniziale non disponibile (errore ' + r.status + ').');
+      const buf = await r.arrayBuffer();
+      loadParsed(FXP.parse(buf), 'Init Saw.fxp', buf.byteLength);
+      toast('Aperta la patch iniziale di Surge XT');
+      if ($('sgAuto').checked) sgListen(false);
+    } catch (e) { toast(e.message, true); }
+  });
+  async function pvCheck() {
+    clearTimeout(PV.timer);
+    for (const b of PV_CANDIDATES) {
+      try {
+        const r = await fetch(b + '/api/status', { cache: 'no-store' });
+        if (!r.ok) continue;
+        const j = await r.json();
+        PV.base = b;
+        if (j.error) { PV.ready = false; pvStatus('err', 'Surge XT non si è caricato: ' + j.error); return; }
+        PV.ready = !!j.ready;
+        if (PV.ready) { if (!PV.busy) pvStatus('ok', 'Anteprima pronta: suona con il tuo Surge XT.'); return; }
+        pvStatus('busy', 'Surge XT si sta caricando (fino a un minuto la prima volta)…');
+        PV.timer = setTimeout(pvCheck, 2000);
+        return;
+      } catch (e) { /* server non attivo su questo indirizzo */ }
+    }
+    PV.ready = false;
+    pvStatus('', 'Anteprima spenta. Per ascoltare, avvia "Avvia FXP Forge.bat" nella cartella dell\'app.');
+    PV.timer = setTimeout(pvCheck, 5000);
+  }
+  async function sgListen(original, phrase) {
+    if (!PV.ready || !SG) return;
+    if (PV.busy) { PV.again = original ? 'orig' : 'cur'; return; }
+    PV.busy = true;
+    pvStatus('busy', 'Rendering in corso…');
+    try {
+      const sg = SG, ph = phrase || $('sgPhrase').value;
+      const post = (bytes, ref) => fetch(PV.base + '/api/render?phrase=' + encodeURIComponent(ph) + (ref ? '&ref=' + ref : ''), {
+        method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: bytes,
+      });
+      // Il volume dell'anteprima è agganciato a quello dell'originale (per frase), così i cambi
+      // di livello si sentono. Con un server vecchio (senza X-Peak) resta la normalizzazione.
+      sg.ref = sg.ref || {};
+      if (!original && sg.ref[ph] == null && Object.keys(sg.vals).length) {
+        const r0 = await post(FXP.buildFxpChunk(sg.prog));
+        sg.ref[ph] = r0.ok ? parseFloat(r0.headers.get('X-Peak')) || 0 : 0;
+      }
+      const r = await post(original ? FXP.buildFxpChunk(sg.prog) : sgBytes(sg.vals, sgMeta()), sg.ref[ph]);
+      if (!r.ok) {
+        let msg = 'errore ' + r.status;
+        try { msg = (await r.json()).error || msg; } catch (e) { /* risposta non JSON */ }
+        throw new Error(msg);
+      }
+      const blob = await r.blob();
+      const peak = parseFloat(r.headers.get('X-Peak')) || 0;
+      if (sg.ref[ph] == null && peak && (original || !Object.keys(sg.vals).length)) sg.ref[ph] = peak;
+      const db = peak && sg.ref[ph] ? 20 * Math.log10(peak / sg.ref[ph]) : 0;
+      const lvl = Math.abs(db) >= 0.5 ? ' · livello ' + (db > 0 ? '+' : '−') + Math.abs(db).toFixed(1) + ' dB rispetto all\'originale' : '';
+      const silent = await sgDrawWave(blob);
+      if (PV.audio) PV.audio.pause();
+      if (PV.url) URL.revokeObjectURL(PV.url);
+      PV.url = URL.createObjectURL(blob);
+      PV.audio = new Audio(PV.url);
+      await PV.audio.play().catch(() => {});
+      PV.busy = false;
+      if (silent) pvStatus('err', (original ? 'L\'originale' : 'La patch attuale') + ' è muta: controlla mute, livelli e volume, oppure premi Ripristina.');
+      else pvStatus('ok', (original ? 'Originale' : 'Patch attuale') + ' · rendering in ' + (r.headers.get('X-Render-Ms') || '?') + ' ms' + lvl);
+    } catch (e) {
+      PV.busy = false;
+      pvStatus('err', 'Anteprima non riuscita: ' + e.message);
+      if (/Failed to fetch|NetworkError/i.test(e.message)) pvCheck();
+    }
+    if (PV.again) { const a = PV.again; PV.again = null; sgListen(a === 'orig'); }
+  }
+  $('sgPlay').addEventListener('click', () => sgListen(false));
+  $('sgPlayOrig').addEventListener('click', () => sgListen(true));
+  pvCheck();
+  $('sgMut').addEventListener('click', () => sgApplyGenerated('mutate'));
+  $('sgRnd').addEventListener('click', () => sgApplyGenerated('random'));
+  ['sgReset', 'sgReset2'].forEach((id) => $(id).addEventListener('click', () => { SG.vals = {}; SG.meta = null; renderSurge(); toast('Patch ripristinata'); }));
+
+  function sgBytes(vals, meta) {
+    const chunk = SURGE.build(SG.s, vals, meta);
+    return FXP.buildFxpChunk(Object.assign({}, SG.prog, { chunk, name: (meta.name || '').slice(0, 28) }));
+  }
+  $('sgSave').addEventListener('click', () => {
+    try { const meta = sgMeta(); download(sgBytes(SG.vals, meta), FXP.safeFileName(meta.name, baseName()) + '.fxp'); }
+    catch (e) { toast(e.message, true); }
+  });
+
+  $('sgMorphLoad').addEventListener('click', () => $('sgMorphIn').click());
+  $('sgMorphIn').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const p = FXP.parse(await readFile(f));
+      if (p.kind !== 'fxp' || p.type !== 'chunk' || !SURGE.isSurgeChunk(p.chunk)) throw new Error('La patch B deve essere un .fxp di Surge XT.');
+      SG.morphB = SURGE.parse(p.chunk);
+      $('sgMorphName').textContent = f.name;
+      $('sgMorphT').disabled = false; $('sgMorphApply').disabled = false;
+    } catch (err) { toast(err.message, true); }
+  });
+  $('sgMorphT').addEventListener('input', (e) => { $('sgMorphOut').textContent = e.target.value + '%'; });
+  function sgMorphVals(t) {
+    const o = sgOpts('mutate');
+    return SURGE.morph(SG.s, SG.morphB, t, { locked: SG.locked, groups: o.groups });
+  }
+  $('sgMorphApply').addEventListener('click', () => {
+    const out = sgMorphVals($('sgMorphT').value / 100);
+    SG.vals = {};
+    for (const [k, v] of Object.entries(out)) sgSet(k, v);
+    renderSurgeView();
+    toast(Object.keys(out).length + ' parametri mescolati (gli oscillatori e gli effetti di tipo diverso restano quelli di A)');
+    if ($('sgAuto').checked) sgListen(false);
+  });
+
+  $('sgGo').addEventListener('click', () => {
+    try {
+      const n = Math.max(1, Math.min(500, parseInt($('sgN').value, 10) || 1));
+      const mode = $('sgMode').value;
+      const prefix = $('sgPrefix').value || 'Var';
+      if (mode === 'morph' && !SG.morphB) throw new Error('Per i passi di morph carica prima una patch B.');
+      const base = sgCurrent();
+      const rng = sgRng();
+      const meta0 = sgMeta();
+      const files = [];
+      for (let k = 0; k < n; k++) {
+        let vals;
+        if (mode === 'morph') vals = sgMorphVals(n === 1 ? 1 : k / (n - 1));
+        else vals = Object.assign({}, SG.vals, SURGE.generate(base, RANGES, sgOpts(mode), rng));
+        const name = prefix + ' ' + String(k + 1).padStart(String(n).length, '0');
+        files.push({ name: FXP.safeFileName(name) + '.fxp', data: sgBytes(vals, Object.assign({}, meta0, { name })) });
+      }
+      download(FXP.buildZip(files), FXP.safeFileName(prefix, 'Var') + ' x' + n + '.zip');
+    } catch (e) { toast(e.message, true); }
+  });
+
+  function renderInfo() {
+    const p = cur();
+    const pill = $('kindPill');
+    if (S.example) { pill.textContent = 'Esempio'; pill.className = 'pill'; }
+    else { pill.textContent = S.kind === 'fxb' ? 'Banco .fxb' : 'Preset .fxp'; pill.className = 'pill ok'; }
+    const rows = [];
+    rows.push(['File', S.fileName ? esc(S.fileName) : '—']);
+    if (p) {
+      rows.push(['Contenuto', p.type === 'chunk' ? 'Chunk opaco (' + (p.isBankChunk ? 'FBCh' : 'FPCh') + ')' : 'Parametri (' + (S.kind === 'fxb' ? 'FxBk' : 'FxCk') + ')']);
+      rows.push(['Plugin ID', esc(FXP.idLabel(p.fxID))]);
+      rows.push(['Versione plugin', String(p.fxVersion)]);
+      if (S.kind === 'fxb') rows.push(['Preset', String(S.bank.numPrograms)]);
+      if (p.type === 'params') rows.push(['Parametri', String(p.params.length)]);
+      else rows.push(['Chunk', fmtBytes(p.chunk.length)]);
+    }
+    if (S.size) rows.push(['Dimensione', fmtBytes(S.size)]);
+    $('info').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+    const w = $('warns');
+    if (S.warnings.length) {
+      w.hidden = false;
+      w.innerHTML = '<strong>Avvisi di lettura</strong><ul>' + S.warnings.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>';
+    } else w.hidden = true;
+  }
+
+  function renderBank() {
+    const show = S.kind === 'fxb' && S.bank.type === 'params';
+    $('bankPanel').hidden = !show;
+    $('saveFxb').hidden = S.kind !== 'fxb';
+    if (!show) return;
+    $('bankCount').textContent = S.programs.length + ' preset';
+    $('progList').innerHTML = S.programs.map((p, i) =>
+      `<li><button data-i="${i}" aria-current="${i === S.sel}"><span class="n">${String(i + 1).padStart(3, '0')}</span><span>${esc(p.name || '(senza nome)')}</span></button></li>`
+    ).join('');
+  }
+
+  function labelFor(i) { return (S.labels[i] && S.labels[i].trim()) || 'Param ' + (i + 1); }
+
+  function renderParams() {
+    const p = cur();
+    $('pName').value = p.name || '';
+    $('labels').value = S.labels.join('\n');
+    const orig = S.original[S.sel];
+    const q = $('filter').value.trim().toLowerCase();
+    const html = [], kn = [];
+    if (!S.view) S.view = p.params.length > 256 ? 'list' : 'knobs';
+    for (let i = 0; i < p.params.length; i++) {
+      const lbl = labelFor(i);
+      if (q && !(lbl.toLowerCase().includes(q) || String(i + 1) === q)) continue;
+      const v = p.params[i];
+      const changed = orig && orig.params && Math.abs(orig.params[i] - v) > 1e-6;
+      const locked = S.locked.has(i);
+      if (S.view === 'knobs') {
+        if (kn.length < 600) kn.push(knobHtml(`data-i="${i}"`, lbl, v, v.toFixed(3), (changed ? ' changed' : '') + (locked ? ' locked' : ''), `${i + 1} · ${lbl}`));
+        continue;
+      }
+      html.push(`<div class="prow${changed ? ' changed' : ''}${locked ? ' locked' : ''}" data-i="${i}">
+        <span class="i">${i + 1}</span>
+        <span class="lbl" title="${esc(lbl)}">${esc(lbl)}</span>
+        <input type="range" min="0" max="1" step="0.001" value="${v}" aria-label="${esc(lbl)}" data-k="r">
+        <input type="number" min="0" max="1" step="0.001" value="${v.toFixed(3)}" aria-label="${esc(lbl)} valore" data-k="n">
+        <button class="lock" data-k="l" aria-pressed="${locked}" title="${locked ? 'Sblocca' : 'Blocca'}: un parametro bloccato non cambia con Muta, Casuale e Morph">${LOCK_SVG}</button>
+      </div>`);
+    }
+    const knobs = S.view === 'knobs';
+    $('viewKnobs').setAttribute('aria-pressed', knobs);
+    $('viewList').setAttribute('aria-pressed', !knobs);
+    $('pknobs').hidden = $('pknobsHint').hidden = !knobs;
+    $('plistWrap').hidden = knobs;
+    $('plist').innerHTML = knobs ? '' : html.join('') || '<div class="prow"><span></span><span class="note">Nessun parametro corrisponde al filtro.</span></div>';
+    $('pknobs').innerHTML = knobs ? kn.join('') || '<p class="hint">Nessun parametro corrisponde al filtro.</p>' : '';
+    updateLockInfo();
+  }
+
+  function updateLockInfo() {
+    const p = cur();
+    $('lockInfo').textContent = p && p.params ? `${p.params.length} parametri · ${S.locked.size} bloccati` : '';
+  }
+
+  function renderChunk() {
+    const p = cur();
+    $('cName').value = p.name || '';
+    $('cName').disabled = !!p.isBankChunk;
+    $('cId').value = FXP.idIsPrintable(p.fxID) ? FXP.intToId(p.fxID) : '0x' + p.fxID.toString(16).toUpperCase().padStart(8, '0');
+    $('cVer').value = p.fxVersion;
+    $('cSave').textContent = p.isBankChunk ? 'Salva banco .fxb' : 'Salva .fxp';
+    const c = p.chunk;
+    const lines = [];
+    const max = Math.min(c.length, 256);
+    for (let o = 0; o < max; o += 16) {
+      let hex = '', asc = '';
+      for (let j = 0; j < 16; j++) {
+        if (o + j < max) {
+          const b = c[o + j];
+          hex += b.toString(16).padStart(2, '0') + ' ';
+          asc += b >= 32 && b < 127 ? String.fromCharCode(b) : '.';
+        } else hex += '   ';
+      }
+      lines.push(o.toString(16).padStart(6, '0') + '  ' + hex + ' ' + asc);
+    }
+    if (c.length > max) lines.push(`… altri ${c.length - max} byte`);
+    $('hex').textContent = lines.join('\n') || '(chunk vuoto)';
+  }
+
+  // ---------- modifica parametri ----------
+  $('plist').addEventListener('input', (e) => {
+    const row = e.target.closest('.prow'); if (!row || row.dataset.i == null) return;
+    const i = +row.dataset.i, p = cur();
+    const v = FXP.clamp01(parseFloat(e.target.value));
+    p.params[i] = v;
+    if (e.target.dataset.k === 'r') row.querySelector('[data-k=n]').value = v.toFixed(3);
+    else row.querySelector('[data-k=r]').value = v;
+    const o = S.original[S.sel];
+    row.classList.toggle('changed', !!(o && Math.abs(o.params[i] - v) > 1e-6));
+  });
+  $('plist').addEventListener('change', (e) => {
+    if (e.target.dataset.k === 'n') e.target.value = cur().params[+e.target.closest('.prow').dataset.i].toFixed(3);
+  });
+  $('plist').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-k=l]'); if (!b) return;
+    const row = b.closest('.prow'); const i = +row.dataset.i;
+    if (S.locked.has(i)) S.locked.delete(i); else S.locked.add(i);
+    const on = S.locked.has(i);
+    row.classList.toggle('locked', on);
+    b.setAttribute('aria-pressed', on);
+    b.title = (on ? 'Sblocca' : 'Blocca') + ': un parametro bloccato non cambia con Muta, Casuale e Morph';
+    updateLockInfo();
+  });
+  $('pName').addEventListener('input', (e) => { cur().name = e.target.value; if (S.kind === 'fxb') renderBank(); });
+  $('filter').addEventListener('input', renderParams);
+  $('viewKnobs').addEventListener('click', () => { S.view = 'knobs'; renderParams(); });
+  $('viewList').addEventListener('click', () => { S.view = 'list'; renderParams(); });
+  $('progList').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-i]'); if (!b) return;
+    S.sel = +b.dataset.i; renderAll();
+  });
+
+  $('mutAmt').addEventListener('input', (e) => { $('mutOut').textContent = '±' + e.target.value + '%'; });
+  $('mutBtn').addEventListener('click', () => { const p = cur(); p.params = FXP.mutate(p.params, $('mutAmt').value / 100, rng(), S.locked); renderParams(); });
+  $('rndBtn').addEventListener('click', () => { const p = cur(); p.params = FXP.randomize(p.params, rng(), S.locked); renderParams(); });
+  $('resetBtn').addEventListener('click', () => { S.programs[S.sel] = clone(S.original[S.sel]); renderAll(); toast('Preset ripristinato'); });
+
+  $('labelsSave').addEventListener('click', () => {
+    S.labels = $('labels').value.split(/\r?\n/);
+    lsSet('fxpforge.labels.' + cur().fxID, S.labels.join('\n'));
+    renderParams(); toast('Nomi aggiornati');
+  });
+
+  // ---------- morph ----------
+  $('morphLoad').addEventListener('click', () => $('morphIn').click());
+  $('morphIn').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try {
+      const parsed = FXP.parse(await readFile(f));
+      const src = parsed.kind === 'fxb' ? (parsed.programs || [])[0] : parsed;
+      if (!src || src.type !== 'params') throw new Error('Il preset B deve essere a parametri (FxCk), non a chunk.');
+      const p = cur();
+      if (src.params.length !== p.params.length) throw new Error(`Il preset B ha ${src.params.length} parametri, quello attuale ${p.params.length}: devono essere dello stesso plugin.`);
+      if (src.fxID !== p.fxID) toast('Attenzione: Plugin ID diverso (' + FXP.idLabel(src.fxID) + ')', true);
+      S.morphB = Array.from(src.params);
+      $('morphName').textContent = f.name + (parsed.kind === 'fxb' ? ' (primo preset)' : '');
+      $('morphT').disabled = false; $('morphApply').disabled = false;
+    } catch (err) { toast(err.message, true); }
+  });
+  $('morphT').addEventListener('input', (e) => { $('morphOut').textContent = e.target.value + '%'; });
+  $('morphApply').addEventListener('click', () => {
+    const p = cur(), o = S.original[S.sel];
+    p.params = FXP.morph(o.params, S.morphB, $('morphT').value / 100, S.locked);
+    renderParams();
+  });
+
+  // ---------- salvataggio ----------
+  function programBytes(p) { return FXP.buildProgram(p); }
+  $('saveFxp').addEventListener('click', () => {
+    try { const p = cur(); download(programBytes(p), FXP.safeFileName(p.name, baseName()) + '.fxp'); }
+    catch (e) { toast(e.message, true); }
+  });
+  $('saveFxb').addEventListener('click', () => {
+    try {
+      const b = S.bank;
+      download(FXP.buildFxb({ fxID: b.fxID, fxVersion: b.fxVersion, version: b.version, currentProgram: S.sel, programs: S.programs }), baseName() + '.fxb');
+    } catch (e) { toast(e.message, true); }
+  });
+  $('splitZip').addEventListener('click', () => {
+    const used = new Map();
+    const files = S.programs.map((p, i) => {
+      let n = String(i + 1).padStart(3, '0') + ' ' + FXP.safeFileName(p.name, 'Preset');
+      const k = n.toLowerCase(); used.set(k, (used.get(k) || 0) + 1);
+      if (used.get(k) > 1) n += ' (' + used.get(k) + ')';
+      return { name: n + '.fxp', data: programBytes(p) };
+    });
+    download(FXP.buildZip(files), baseName() + ' - preset.zip');
+  });
+
+  // ---------- chunk ----------
+  function applyChunkHeader() {
+    const p = cur();
+    p.fxID = FXP.idToInt($('cId').value);
+    p.fxVersion = parseInt($('cVer').value, 10) || 0;
+    if (!p.isBankChunk) p.name = $('cName').value;
+  }
+  $('cSave').addEventListener('click', () => {
+    try {
+      applyChunkHeader();
+      const p = cur();
+      if (p.isBankChunk) download(FXP.buildFxbChunk({ fxID: p.fxID, fxVersion: p.fxVersion, version: S.bank.version, currentProgram: S.bank.currentProgram, numPrograms: S.bank.numPrograms, chunk: p.chunk }), baseName() + '.fxb');
+      else download(FXP.buildFxpChunk(p), FXP.safeFileName(p.name, baseName()) + '.fxp');
+      renderInfo();
+    } catch (e) { toast(e.message, true); }
+  });
+  $('cExport').addEventListener('click', () => download(cur().chunk, baseName() + ' - chunk.bin'));
+  $('cReplace').addEventListener('click', () => $('chunkIn').click());
+  $('chunkIn').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    try { cur().chunk = new Uint8Array(await readFile(f)); renderAll(); toast('Chunk sostituito con ' + f.name); }
+    catch (err) { toast(err.message, true); }
+  });
+
+  // ---------- serie ----------
+  $('bGo').addEventListener('click', () => {
+    try {
+      const p = cur();
+      const n = Math.max(1, Math.min(1000, parseInt($('bN').value, 10) || 1));
+      const mode = $('bMode').value;
+      const amt = Math.max(0.01, Math.min(1, ($('bAmt').value || 15) / 100));
+      const prefix = $('bPrefix').value || 'Var';
+      if (mode === 'morph' && !S.morphB) throw new Error('Per i passi di morph carica prima un preset B nel riquadro Morph.');
+      const r = rng();
+      const progs = [];
+      for (let k = 0; k < n; k++) {
+        let params;
+        if (mode === 'random') params = FXP.randomize(p.params, r, S.locked);
+        else if (mode === 'morph') params = FXP.morph(p.params, S.morphB, n === 1 ? 1 : k / (n - 1), S.locked);
+        else params = FXP.mutate(p.params, amt, r, S.locked);
+        progs.push({ name: (prefix + ' ' + String(k + 1).padStart(String(n).length, '0')).slice(0, 28), params });
+      }
+      const base = FXP.safeFileName(prefix, 'Var');
+      if ($('bOut').value === 'fxb') {
+        download(FXP.buildFxb({ fxID: p.fxID, fxVersion: p.fxVersion, programs: progs }), base + ' x' + n + '.fxb');
+      } else {
+        download(FXP.buildZip(progs.map((q) => ({ name: FXP.safeFileName(q.name) + '.fxp', data: FXP.buildFxp({ fxID: p.fxID, fxVersion: p.fxVersion, name: q.name, params: q.params }) }))), base + ' x' + n + '.zip');
+      }
+    } catch (e) { toast(e.message, true); }
+  });
+
+  // ---------- unisci ----------
+  $('mergeBtn').addEventListener('click', () => $('mergeIn').click());
+  $('mergeIn').addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files); e.target.value = '';
+    if (!files.length) return;
+    try {
+      files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+      const progs = [];
+      for (const f of files) {
+        const p = FXP.parse(await readFile(f));
+        if (p.kind !== 'fxp' || p.type !== 'params') throw new Error(f.name + ': si possono unire solo .fxp a parametri (FxCk).');
+        progs.push(p);
+      }
+      const id = progs[0].fxID, np = progs[0].params.length;
+      const bad = progs.find((p) => p.fxID !== id || p.params.length !== np);
+      if (bad) throw new Error('I file devono essere tutti dello stesso plugin (stesso ID e stesso numero di parametri).');
+      const bytes = FXP.buildFxb({ fxID: id, fxVersion: progs[0].fxVersion, programs: progs.map((p) => ({ name: p.name, params: Array.from(p.params) })) });
+      const name = 'Banco ' + progs.length + ' preset.fxb';
+      download(bytes, name);
+      loadParsed(FXP.parse(bytes.buffer), name, bytes.length);
+    } catch (err) { toast(err.message, true); }
+  });
+
+  // ---------- nuovo ----------
+  $('nCreate').addEventListener('click', () => {
+    try {
+      const id = FXP.idToInt($('nId').value);
+      const n = parseInt($('nCount').value, 10);
+      if (!(n >= 1 && n <= 20000)) throw new Error('Il numero di parametri deve essere tra 1 e 20000.');
+      const init = FXP.clamp01(parseFloat($('nInit').value));
+      const bytes = FXP.buildFxp({ fxID: id, fxVersion: parseInt($('nVer').value, 10) || 0, name: $('nName').value, params: new Array(n).fill(init) });
+      loadParsed(FXP.parse(bytes.buffer), FXP.safeFileName($('nName').value, 'Init') + '.fxp', bytes.length);
+      S.size = 0; S.fileName = null; renderInfo();
+      $('newDetails').open = false;
+      toast('Nuovo preset creato');
+    } catch (e) { toast(e.message, true); }
+  });
+
+  // ---------- apertura ----------
+  const drop = $('drop');
+  drop.addEventListener('click', () => $('fileIn').click());
+  drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('fileIn').click(); } });
+  $('fileIn').addEventListener('change', (e) => { openFile(e.target.files[0]); e.target.value = ''; });
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => { if (!drop.contains(e.target)) { e.preventDefault(); openFile(e.dataTransfer.files[0]); } });
+
+  // ---------- esempio iniziale ----------
+  (function example() {
+    const names = ['Osc 1 Wave', 'Osc 1 Tune', 'Osc 2 Wave', 'Osc 2 Detune', 'Osc Mix', 'Filter Cutoff', 'Filter Reso', 'Filter Env', 'Amp Attack', 'Amp Decay', 'Amp Sustain', 'Amp Release', 'LFO Rate', 'LFO Depth', 'Reverb Mix', 'Master Volume'];
+    const vals = [0.25, 0.5, 0.75, 0.52, 0.4, 0.62, 0.28, 0.45, 0.02, 0.35, 0.7, 0.3, 0.18, 0.1, 0.22, 0.8];
+    const bytes = FXP.buildFxp({ fxID: 'XmpL', fxVersion: 1, name: 'Esempio Pad', params: vals });
+    loadParsed(FXP.parse(bytes.buffer), null, 0);
+    S.example = true;
+    S.labels = names;
+    renderAll();
+  })();
+})();
+</script>
+</body>
+</html>
